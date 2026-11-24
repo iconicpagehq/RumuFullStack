@@ -75,7 +75,7 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->unique(['whatsapp_account_id', 'whatsapp_contact_id']);
+            $table->unique(['whatsapp_account_id', 'whatsapp_contact_id'], 'wa_conv_acc_contact_unique');
             $table->index(['company_id', 'status']);
             $table->index('assigned_to');
             $table->index('last_message_at');
