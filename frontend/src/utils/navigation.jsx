@@ -42,6 +42,7 @@ export const realtorNavigation = [
         icon: ChatBubbleLeftRightIcon,
         children: [
           { label: 'Inbox', to: '/realtor/social/inbox' },
+          { label: 'WhatsApp', to: '/realtor/social/inbox?platform=whatsapp' },
           { label: 'Comments', to: '/realtor/social/comments' },
         ],
       },

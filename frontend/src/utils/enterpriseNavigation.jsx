@@ -42,6 +42,7 @@ export const enterpriseNavigation = (role, options = {}) => {
           icon: ChatBubbleLeftRightIcon,
           children: [
             { label: 'Inbox', to: '/enterprise/social/inbox' },
+            { label: 'WhatsApp', to: '/enterprise/social/inbox?platform=whatsapp' },
             { label: 'Comments', to: '/enterprise/social/comments' },
           ],
         },

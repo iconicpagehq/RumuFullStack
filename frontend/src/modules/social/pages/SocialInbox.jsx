@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useSocialInbox } from '../hooks/useSocialInbox'
 import { ConversationList } from '../components/ConversationList'
 import { MessageThread } from '../components/MessageThread'
@@ -6,8 +7,21 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { toast } from 'react-hot-toast'
 
 export default function SocialInbox() {
-  const [platformFilter, setPlatformFilter] = useState('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialPlatform = searchParams.get('platform') || 'all'
+  const [platformFilter, setPlatformFilter] = useState(initialPlatform)
   const [searchQuery, setSearchQuery] = useState('')
+
+  useEffect(() => {
+    const param = searchParams.get('platform')
+    if (param && ['all', 'facebook', 'instagram', 'whatsapp'].includes(param)) {
+      setPlatformFilter(param)
+      setFilters((prev) => ({
+        ...prev,
+        platform: param === 'all' ? undefined : param,
+      }))
+    }
+  }, [searchParams])
 
   const initialFilters = {
     platform: platformFilter === 'all' ? undefined : platformFilter,
