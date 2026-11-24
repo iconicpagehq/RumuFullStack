@@ -30,6 +30,8 @@ class WhatsAppService
     ): array {
         // Normalize phone number (strip '+', spaces, dashes, brackets)
         $cleanTo = preg_replace('/[^0-9]/', '', $to);
+        $phoneId = $phoneNumberId ?: config('services.whatsapp.phone_number_id') ?: config('services.meta.wa_phone_number_id');
+        $token = $accessToken ?: config('services.whatsapp.access_token') ?: config('services.meta.wa_access_token');
 
         $payload = [
             'messaging_product' => 'whatsapp',
@@ -42,7 +44,51 @@ class WhatsAppService
             ],
         ];
 
-        return $this->client->post("/{$phoneNumberId}/messages", $payload, $accessToken);
+        try {
+            return $this->client->post("/{$phoneId}/messages", $payload, $token);
+        } catch (\Throwable $e) {
+            // If freeform text fails due to 24-hr customer service window, fallback to approved template
+            if (str_contains($e->getMessage(), '131047') || str_contains($e->getMessage(), 'template')) {
+                \Illuminate\Support\Facades\Log::info("WhatsApp 24h window closed; falling back to approved 'demo' template for {$cleanTo}");
+                return $this->sendTemplateMessage($phoneId, $cleanTo, 'demo', 'en', [], $token);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Send a template message via WhatsApp Business Cloud API.
+     */
+    public function sendTemplateMessage(
+        string $phoneNumberId,
+        string $to,
+        string $templateName = 'demo',
+        string $languageCode = 'en',
+        array $components = [],
+        ?string $accessToken = null
+    ): array {
+        $cleanTo = preg_replace('/[^0-9]/', '', $to);
+        $phoneId = $phoneNumberId ?: config('services.whatsapp.phone_number_id') ?: config('services.meta.wa_phone_number_id');
+        $token = $accessToken ?: config('services.whatsapp.access_token') ?: config('services.meta.wa_access_token');
+
+        $template = [
+            'name' => $templateName,
+            'language' => [
+                'code' => $languageCode,
+            ],
+        ];
+        if (!empty($components)) {
+            $template['components'] = $components;
+        }
+
+        $payload = [
+            'messaging_product' => 'whatsapp',
+            'to' => $cleanTo,
+            'type' => 'template',
+            'template' => $template,
+        ];
+
+        return $this->client->post("/{$phoneId}/messages", $payload, $token);
     }
 
     /**

@@ -31,13 +31,6 @@ export function MessageThread({
     const msg = inputText
     setInputText('')
     await onSendMessage(conversation.id, msg)
-
-    if (isWhatsApp) {
-      const cleanPhone = (conversation.participant_id || '').replace(/[^0-9]/g, '')
-      if (cleanPhone) {
-        window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank')
-      }
-    }
   }
 
   const handleSaveNotes = () => {
@@ -104,19 +97,14 @@ export function MessageThread({
         </div>
 
         <div className="flex items-center space-x-2">
-          {isWhatsApp && conversation.participant_id && (
-            <a
-              href={`https://wa.me/${conversation.participant_id.replace(/[^0-9]/g, '')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center text-xs px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium transition"
-              title="Open chat in WhatsApp Web or App"
+          {isWhatsApp && (
+            <div
+              className="inline-flex items-center text-xs px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 font-medium"
+              title="Messages deliver directly via Meta WhatsApp Cloud API without redirecting"
             >
-              <svg className="w-4 h-4 mr-1 fill-emerald-600" viewBox="0 0 24 24">
-                <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.303-.058.116-.087.188-.173.289l-.26.302c-.087.086-.177.18-.076.353.101.173.45 1.042 1.309 1.705.586.452.998.601 1.157.674.159.072.253.058.347-.043.094-.101.405-.477.513-.64.108-.164.217-.135.365-.079.148.058.94.443 1.102.524.162.081.271.121.311.189.039.068.039.794-.105 1.199z"/>
-              </svg>
-              Chat on WhatsApp
-            </a>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse mr-1.5" />
+              Direct Meta API Active
+            </div>
           )}
           <Button
             variant="outline"

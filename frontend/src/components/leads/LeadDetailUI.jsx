@@ -4,6 +4,7 @@ import {
   ClockIcon,
   PencilSquareIcon,
 } from '@heroicons/react/24/outline'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Input'
 import { cn } from '@/utils/cn'
@@ -88,15 +89,24 @@ export const LeadStageRail = ({
 )
 
 export const LeadActionTiles = ({ phone, onNote, onActivity }) => {
+  const navigate = useNavigate()
   const wa = whatsappNumber(phone)
+
+  const handleWhatsApp = () => {
+    const isRealtor = window.location.pathname.startsWith('/realtor')
+    const target = isRealtor
+      ? `/realtor/social/inbox?platform=whatsapp`
+      : `/enterprise/social/inbox?platform=whatsapp`
+    navigate(target)
+  }
+
   const actions = [
     {
       key: 'whatsapp',
       label: 'WhatsApp',
       icon: ChatBubbleLeftRightIcon,
       tone: 'success',
-      href: wa ? `https://wa.me/${wa}` : null,
-      external: true,
+      onClick: wa ? handleWhatsApp : null,
     },
     { key: 'note', label: 'Note', icon: PencilSquareIcon, tone: 'warning', onClick: onNote },
     { key: 'activity', label: 'Activity', icon: ClockIcon, tone: 'info', onClick: onActivity },

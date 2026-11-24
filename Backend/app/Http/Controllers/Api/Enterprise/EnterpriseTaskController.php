@@ -9,7 +9,9 @@ use App\Models\Notification;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\TeamMembership;
+use App\Models\User;
 use App\Services\EnterpriseAuditService;
+use App\Services\Social\Meta\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -181,6 +183,10 @@ class EnterpriseTaskController extends EnterpriseApiController
             $this->notify($assigneeId, 'task_assigned', 'New task assigned', $task->title, $task);
         }
 
+        if ($request->boolean('notify_whatsapp', true)) {
+            $this->sendTaskWhatsAppNotification($task, $request->user());
+        }
+
         $audit->log($enterprise, $request->user(), 'task.created', $task, 'Task created', [
             'assigned_to' => $assigneeId,
         ]);
@@ -350,5 +356,44 @@ class EnterpriseTaskController extends EnterpriseApiController
             'related_id' => $task->id,
             'related_type' => 'task',
         ]);
+    }
+
+    private function sendTaskWhatsAppNotification(Task $task, User $actor): void
+    {
+        try {
+            $task->loadMissing(['assignee', 'lead', 'team']);
+            $recipientPhone = $task->assignee?->phone ?: $task->lead?->phone;
+            if (empty($recipientPhone)) {
+                return;
+            }
+
+            $phoneId = config('services.whatsapp.phone_number_id');
+            if (empty($phoneId)) {
+                return;
+            }
+
+            $msg = "📋 *New Task in Rumu*\n\n"
+                . "• *Task:* " . $task->title . "\n"
+                . "• *Priority:* " . ucfirst($task->priority ?? 'medium') . "\n";
+
+            if ($task->due_at) {
+                $msg .= "• *Due Date:* " . $task->due_at->format('d M Y, h:i A') . "\n";
+            }
+            if ($task->lead) {
+                $msg .= "• *Lead/Project:* " . $task->lead->name . "\n";
+            }
+            if ($task->description) {
+                $msg .= "• *Notes:* " . $task->description . "\n";
+            }
+            $msg .= "\nAssigned by *" . $actor->name . "* via Rumu CRM";
+
+            /** @var WhatsAppService $waService */
+            $waService = app(WhatsAppService::class);
+            $waService->sendMessage($phoneId, $recipientPhone, $msg);
+
+            \Illuminate\Support\Facades\Log::info("WhatsApp task notification delivered to {$recipientPhone} for task #{$task->id}");
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Could not dispatch WhatsApp task notification: " . $e->getMessage());
+        }
     }
 }

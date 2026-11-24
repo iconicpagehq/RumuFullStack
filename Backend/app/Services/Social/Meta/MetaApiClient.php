@@ -26,16 +26,25 @@ class MetaApiClient
         return "{$this->baseUrl}/{$this->version}";
     }
 
+    protected function resolveToken(?string $token): ?string
+    {
+        return $token
+            ?: config('services.whatsapp.access_token')
+            ?: config('services.meta.wa_access_token')
+            ?: config('services.meta.user_token');
+    }
+
     /**
      * Perform a GET request to the Graph API.
      */
     public function get(string $endpoint, array $query = [], ?string $accessToken = null): array
     {
         $url = $this->buildUrl($endpoint);
+        $token = $this->resolveToken($accessToken);
         
         $request = Http::timeout(30);
-        if ($accessToken) {
-            $request = $request->withToken($accessToken);
+        if ($token) {
+            $request = $request->withToken($token);
         }
 
         $response = $request->get($url, $query);
@@ -53,10 +62,11 @@ class MetaApiClient
     public function post(string $endpoint, array $data = [], ?string $accessToken = null): array
     {
         $url = $this->buildUrl($endpoint);
+        $token = $this->resolveToken($accessToken);
 
         $request = Http::timeout(30);
-        if ($accessToken) {
-            $request = $request->withToken($accessToken);
+        if ($token) {
+            $request = $request->withToken($token);
         }
 
         $response = $request->post($url, $data);
@@ -74,10 +84,11 @@ class MetaApiClient
     public function delete(string $endpoint, array $query = [], ?string $accessToken = null): array
     {
         $url = $this->buildUrl($endpoint);
+        $token = $this->resolveToken($accessToken);
 
         $request = Http::timeout(30);
-        if ($accessToken) {
-            $request = $request->withToken($accessToken);
+        if ($token) {
+            $request = $request->withToken($token);
         }
 
         $response = $request->delete($url, $query);

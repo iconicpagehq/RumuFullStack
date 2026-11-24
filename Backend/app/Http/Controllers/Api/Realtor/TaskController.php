@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Realtor;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Lead;
 use App\Models\RealtorTask;
+use App\Services\Social\Meta\WhatsAppService;
 use Illuminate\Http\Request;
 
 class TaskController extends ApiController
@@ -82,6 +83,8 @@ class TaskController extends ApiController
             ...$validated,
             'user_id' => $request->user()->id,
         ]);
+
+        $this->sendWhatsAppNotification($task, $request->user());
 
         return $this->success($this->present($task->load('lead:id,name,phone')), 'Task created.', 201);
     }
@@ -182,5 +185,44 @@ class TaskController extends ApiController
             ] : null,
             'created_at' => $task->created_at?->toIso8601String(),
         ];
+    }
+
+    private function sendWhatsAppNotification(RealtorTask $task, $actor): void
+    {
+        try {
+            $task->loadMissing('lead');
+            $recipientPhone = $task->lead?->phone ?: $actor->phone;
+            if (empty($recipientPhone)) {
+                return;
+            }
+
+            $phoneId = config('services.whatsapp.phone_number_id');
+            if (empty($phoneId)) {
+                return;
+            }
+
+            $msg = "📋 *New Task in Rumu*\n\n"
+                . "• *Task:* " . $task->title . "\n"
+                . "• *Priority:* " . ucfirst($task->priority ?? 'medium') . "\n";
+
+            if ($task->due_at) {
+                $msg .= "• *Due Date:* " . $task->due_at->format('d M Y, h:i A') . "\n";
+            }
+            if ($task->lead) {
+                $msg .= "• *Lead:* " . $task->lead->name . "\n";
+            }
+            if ($task->description) {
+                $msg .= "• *Notes:* " . $task->description . "\n";
+            }
+            $msg .= "\nCreated by *" . $actor->name . "* via Rumu CRM";
+
+            /** @var WhatsAppService $waService */
+            $waService = app(WhatsAppService::class);
+            $waService->sendMessage($phoneId, $recipientPhone, $msg);
+
+            \Illuminate\Support\Facades\Log::info("WhatsApp task notification sent to {$recipientPhone} for realtor task #{$task->id}");
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Could not dispatch WhatsApp realtor task notification: " . $e->getMessage());
+        }
     }
 }
