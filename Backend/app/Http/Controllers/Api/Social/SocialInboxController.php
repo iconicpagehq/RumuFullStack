@@ -161,7 +161,7 @@ class SocialInboxController extends BaseSocialController
             ->findOrFail($id);
 
         $page = $conversation->page;
-        if (!$page || !$page->is_active) {
+        if ($conversation->platform !== 'whatsapp' && (!$page || !$page->is_active)) {
             return $this->error('The associated social page is inactive or disconnected.', 400);
         }
 
@@ -170,8 +170,16 @@ class SocialInboxController extends BaseSocialController
             $cloudApiError = null;
 
             if ($conversation->platform === 'whatsapp') {
-                $phoneNumberId = (string) (config('services.meta.wa_phone_number_id') ?: $page->external_id);
-                $token = (string) (config('services.meta.wa_access_token') ?: $page->access_token);
+                $phoneNumberId = (string) (
+                    config('services.whatsapp.phone_number_id')
+                    ?: config('services.meta.wa_phone_number_id')
+                    ?: $page?->external_id
+                );
+                $token = (string) (
+                    config('services.whatsapp.access_token')
+                    ?: config('services.meta.wa_access_token')
+                    ?: $page?->access_token
+                );
 
                 // Send reply via Meta WhatsApp Business Cloud API
                 try {
