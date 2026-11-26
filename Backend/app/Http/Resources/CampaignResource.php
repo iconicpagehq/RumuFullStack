@@ -14,6 +14,7 @@ class CampaignResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'status' => $this->status,
+            'project_details' => $this->project_details,
             'leads_count' => isset($this->leads_count)
                 ? $this->leads_count
                 : ($this->relationLoaded('leads') ? $this->leads->count() : null),

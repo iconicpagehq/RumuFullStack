@@ -32,6 +32,7 @@ class CampaignController extends ApiController
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'status' => 'required|in:active,paused,completed',
+            'project_details' => 'nullable|array',
         ]);
 
         $campaign = $user->campaigns()->create($validated);
@@ -56,6 +57,7 @@ class CampaignController extends ApiController
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'status' => 'required|in:active,paused,completed',
+            'project_details' => 'nullable|array',
         ]);
 
         $campaign->update($validated);

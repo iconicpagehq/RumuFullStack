@@ -58,6 +58,19 @@ export const campaignSchema = z.object({
   name: z.string().trim().min(2, 'Campaign name is required').max(255),
   description: z.string().trim().max(2000).optional().or(z.literal('')),
   status: z.enum(['active', 'paused', 'completed']),
+  project_details: z
+    .object({
+      property_types: z.array(z.string()).optional(),
+      project_name: z.string().trim().max(255).optional().or(z.literal('')),
+      configurations: z.array(z.string()).optional(),
+      location: z.string().trim().max(255).optional().or(z.literal('')),
+      city: z.string().trim().max(255).optional().or(z.literal('')),
+      min_price: z.string().trim().max(50).optional().or(z.literal('')),
+      max_price: z.string().trim().max(50).optional().or(z.literal('')),
+      possession_status: z.string().trim().max(50).optional().or(z.literal('')),
+      rera_number: z.string().trim().max(100).optional().or(z.literal('')),
+    })
+    .optional(),
 })
 
 export const leadSchema = z.object({

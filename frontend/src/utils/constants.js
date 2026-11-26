@@ -34,6 +34,36 @@ export const CAMPAIGN_STATUSES = [
   { value: 'completed', label: 'Completed' },
 ]
 
+export const PROJECT_PROPERTY_TYPES = [
+  { value: 'flats', label: 'Flats / Apartments', icon: '🏢' },
+  { value: 'plots', label: 'Plots / Land', icon: '📐' },
+  { value: 'villas', label: 'Villas / Row Houses', icon: '🏡' },
+  { value: 'commercial', label: 'Commercial / Retail / Office', icon: '🏬' },
+  { value: 'penthouse', label: 'Penthouse', icon: '🌇' },
+  { value: 'other', label: 'Other', icon: '🏗️' },
+]
+
+export const PROJECT_CONFIGURATIONS = [
+  '1 RK / Studio',
+  '1 BHK',
+  '2 BHK',
+  '3 BHK',
+  '4 BHK',
+  '5+ BHK',
+  'Duplex / Penthouse',
+  'Villa',
+  'Residential Plot',
+  'Commercial Plot',
+  'Office Space',
+  'Shop / Retail',
+]
+
+export const PROJECT_POSSESSION_STATUSES = [
+  { value: 'new_launch', label: 'New Launch / Pre-Launch' },
+  { value: 'under_construction', label: 'Under Construction' },
+  { value: 'ready_to_move', label: 'Ready to Move' },
+]
+
 export const PROJECT_STATUSES = [
   { value: 'active', label: 'Active' },
   { value: 'inactive', label: 'Inactive' },

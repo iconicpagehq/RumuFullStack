@@ -202,6 +202,83 @@ export const CampaignDetailPage = () => {
         }
       />
 
+      {/* Project Information Highlights */}
+      {campaign?.project_details && (
+        campaign.project_details.project_name ||
+        (campaign.project_details.property_types && campaign.project_details.property_types.length > 0) ||
+        campaign.project_details.location ||
+        campaign.project_details.city ||
+        campaign.project_details.min_price ||
+        (campaign.project_details.configurations && campaign.project_details.configurations.length > 0)
+      ) && (
+        <div className="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏗️</span>
+              <h3 className="text-sm font-bold text-slate-900">
+                {campaign.project_details.project_name || campaign.name}
+              </h3>
+              {campaign.project_details.possession_status && (
+                <span className="rounded-md bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-700 capitalize border border-purple-200">
+                  {campaign.project_details.possession_status.replace(/_/g, ' ')}
+                </span>
+              )}
+            </div>
+            {campaign.project_details.rera_number && (
+              <span className="text-xs font-mono text-slate-500">
+                RERA: <span className="font-semibold text-slate-700">{campaign.project_details.rera_number}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            {/* Property Types */}
+            {campaign.project_details.property_types?.length > 0 && (
+              <div>
+                <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Project Type</p>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {campaign.project_details.property_types.map((type) => (
+                    <span key={type} className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700 capitalize">
+                      {type}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Configurations */}
+            {campaign.project_details.configurations?.length > 0 && (
+              <div>
+                <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Configurations</p>
+                <p className="mt-1 font-medium text-slate-800">
+                  {campaign.project_details.configurations.join(', ')}
+                </p>
+              </div>
+            )}
+
+            {/* Location */}
+            {(campaign.project_details.location || campaign.project_details.city) && (
+              <div>
+                <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Location</p>
+                <p className="mt-1 font-medium text-slate-800">
+                  {[campaign.project_details.location, campaign.project_details.city].filter(Boolean).join(', ')}
+                </p>
+              </div>
+            )}
+
+            {/* Price Range */}
+            {(campaign.project_details.min_price || campaign.project_details.max_price) && (
+              <div>
+                <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Price Range</p>
+                <p className="mt-1 font-semibold text-emerald-700">
+                  {[campaign.project_details.min_price, campaign.project_details.max_price].filter(Boolean).join(' – ')}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <StatsCard
           label="Total leads"

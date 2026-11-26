@@ -21,12 +21,14 @@ class Campaign extends Model
         'start_date',
         'end_date',
         'meta_lead_form_id',
+        'project_details',
     ];
 
     protected $casts = [
         'budget' => 'decimal:2',
         'start_date' => 'date',
         'end_date' => 'date',
+        'project_details' => 'array',
     ];
 
     /**
