@@ -367,6 +367,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('campaigns/{campaign}/meta-integration/disconnect-form', [MetaIntegrationController::class, 'disconnectForm']);
                 Route::post('campaigns/{campaign}/meta-integration/capi', [MetaIntegrationController::class, 'saveCapiSettings']);
 
+                Route::get('employees', [LeadController::class, 'assignableEmployees']);
                 Route::get('leads', [LeadController::class, 'all']);
                 Route::get('leads/export', [LeadController::class, 'export']);
                 Route::get('leads/{lead}', [LeadController::class, 'show']);

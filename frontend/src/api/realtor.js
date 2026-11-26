@@ -3,6 +3,8 @@ import { api } from './axios'
 export const realtorApi = {
   dashboard: () => api.get('/realtor/dashboard'),
 
+  employees: () => api.get('/realtor/employees'),
+
   campaigns: {
     list: () => api.get('/realtor/campaigns'),
     get: (id) => api.get(`/realtor/campaigns/${id}`),

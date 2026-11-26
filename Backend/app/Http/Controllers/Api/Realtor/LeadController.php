@@ -136,17 +136,41 @@ class LeadController extends ApiController
             return $this->error('You have reached the lead limit for this campaign. Please upgrade your plan.', 403);
         }
 
-        $validated = $request->validate($this->leadInventory->leadValidationRules());
+        $rules = $this->leadInventory->leadValidationRules();
+        $rules['name'] = 'required|string|max:255';
+        $rules['phone'] = 'required|string|max:25';
+        $rules['email'] = 'nullable|email|max:255';
+        $rules['source'] = 'required|string|max:100';
+        $rules['assigned_to'] = 'required|exists:users,id';
+        $rules['alternate_phone'] = 'nullable|string|max:25';
+        $rules['whatsapp_number'] = 'nullable|string|max:25';
+        $rules['lead_date'] = 'nullable|date';
+
+        $validated = $request->validate($rules);
+
+        $customFields = $validated['custom_fields'] ?? [];
+        if (!empty($validated['alternate_phone'])) {
+            $customFields['alternate_phone'] = $validated['alternate_phone'];
+        }
+        if (!empty($validated['whatsapp_number'])) {
+            $customFields['whatsapp_number'] = $validated['whatsapp_number'];
+        }
+        if (!empty($validated['lead_date'])) {
+            $customFields['lead_date'] = $validated['lead_date'];
+        }
+        $customFields['lead_source'] = $validated['source'];
 
         $lead = $campaign->leads()->create([
             'name' => $validated['name'],
             'email' => $validated['email'] ?? null,
-            'phone' => $validated['phone'] ?? null,
+            'phone' => $validated['phone'],
             'company' => $validated['company'] ?? null,
-            'status' => $validated['status'],
-            'source' => 'manual',
+            'status' => $validated['status'] ?? 'new',
+            'source' => $validated['source'],
+            'assigned_to' => $validated['assigned_to'],
+            'assigned_at' => now(),
             'custom_fields' => $this->leadInventory->mergeProjectNameFromUnit(
-                $validated['custom_fields'] ?? [],
+                $customFields,
                 $validated['inventory_unit_id'] ?? null
             ),
             'inventory_unit_id' => $validated['inventory_unit_id'] ?? null,
@@ -169,7 +193,7 @@ class LeadController extends ApiController
             $lead->addNote($validated['note'], $request->user()->id);
         }
 
-        $lead->load(['campaign', 'inventoryUnit.floor.tower.project', 'notes.user']);
+        $lead->load(['campaign', 'inventoryUnit.floor.tower.project', 'notes.user', 'assignee']);
 
         return $this->success(new LeadResource($lead), 'Lead created.', 201);
     }
@@ -183,6 +207,7 @@ class LeadController extends ApiController
             'campaign',
             'inventoryUnit.floor.wing',
             'inventoryUnit.floor.tower.project',
+            'assignee',
         ]);
 
         return $this->success(new LeadResource($lead));
@@ -192,18 +217,43 @@ class LeadController extends ApiController
     {
         $this->authorize('update', $lead);
 
-        $validated = $request->validate($this->leadInventory->leadValidationRules());
+        $rules = $this->leadInventory->leadValidationRules();
+        $rules['name'] = 'required|string|max:255';
+        $rules['phone'] = 'required|string|max:25';
+        $rules['email'] = 'nullable|email|max:255';
+        $rules['source'] = 'required|string|max:100';
+        $rules['assigned_to'] = 'required|exists:users,id';
+        $rules['alternate_phone'] = 'nullable|string|max:25';
+        $rules['whatsapp_number'] = 'nullable|string|max:25';
+        $rules['lead_date'] = 'nullable|date';
+
+        $validated = $request->validate($rules);
 
         $previousUnitId = $lead->inventory_unit_id;
+        $customFields = $validated['custom_fields'] ?? $lead->custom_fields ?? [];
+        if ($request->has('alternate_phone')) {
+            $customFields['alternate_phone'] = $validated['alternate_phone'];
+        }
+        if ($request->has('whatsapp_number')) {
+            $customFields['whatsapp_number'] = $validated['whatsapp_number'];
+        }
+        if ($request->has('lead_date')) {
+            $customFields['lead_date'] = $validated['lead_date'];
+        }
+        if (!empty($validated['source'])) {
+            $customFields['lead_source'] = $validated['source'];
+        }
 
         $lead->update([
             'name' => $validated['name'],
             'email' => $validated['email'] ?? null,
-            'phone' => $validated['phone'] ?? null,
+            'phone' => $validated['phone'],
             'company' => $validated['company'] ?? null,
             'status' => $validated['status'],
+            'source' => $validated['source'],
+            'assigned_to' => $validated['assigned_to'],
             'custom_fields' => $this->leadInventory->mergeProjectNameFromUnit(
-                $validated['custom_fields'] ?? [],
+                $customFields,
                 $validated['inventory_unit_id'] ?? null
             ),
             'inventory_unit_id' => $validated['inventory_unit_id'] ?? null,
@@ -220,9 +270,27 @@ class LeadController extends ApiController
             return $this->error($e->getMessage(), 422);
         }
 
-        $lead->load(['campaign', 'inventoryUnit.floor.tower.project', 'notes.user']);
+        $lead->load(['campaign', 'inventoryUnit.floor.tower.project', 'notes.user', 'assignee']);
 
         return $this->success(new LeadResource($lead), 'Lead updated.');
+    }
+
+    public function assignableEmployees(Request $request)
+    {
+        $user = $request->user();
+        if ($user->enterprise_id) {
+            $members = \App\Models\User::where('enterprise_id', $user->enterprise_id)
+                ->select('id', 'name', 'email', 'role')
+                ->orderBy('name')
+                ->get();
+            return $this->success($members);
+        }
+
+        $users = \App\Models\User::select('id', 'name', 'email', 'role')
+            ->orderBy('name')
+            ->get();
+
+        return $this->success($users);
     }
 
     public function updateStatus(Request $request, Lead $lead)

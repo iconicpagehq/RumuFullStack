@@ -14,6 +14,20 @@ export const LEAD_SOURCES = [
   { value: 'meta_ads', label: 'Meta ads' },
 ]
 
+export const LEAD_SOURCE_OPTIONS = [
+  'Website',
+  'Facebook Ads',
+  'Instagram Ads',
+  'Google Ads',
+  '99acres',
+  'MagicBricks',
+  'Housing.com',
+  'Reference',
+  'Walk-in',
+  'Cold Calling',
+  'Other',
+]
+
 export const CAMPAIGN_STATUSES = [
   { value: 'active', label: 'Active' },
   { value: 'paused', label: 'Paused' },

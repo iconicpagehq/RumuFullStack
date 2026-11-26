@@ -78,12 +78,11 @@ export const LeadDetailPage = () => {
 
   const aboutItems = [
     { label: 'Company', value: lead.company || 'Individual buyer' },
-    { label: 'Source', value: titleCase(lead.source || 'Manual') },
+    { label: 'Source', value: lead.source || 'Manual' },
+    { label: 'Lead Date', value: lead.lead_date || (lead.created_at ? lead.created_at.slice(0, 10) : '—') },
     { label: 'Campaign', value: lead.campaign?.name || '—' },
-    { label: 'Configuration', value: lead.preferred_configuration || '—' },
-    { label: 'Location', value: lead.preferred_location || '—' },
-    { label: 'Budget Min', value: lead.budget_min ? `₹${lead.budget_min.toLocaleString('en-IN')}` : '—' },
-    { label: 'Budget Max', value: lead.budget_max ? `₹${lead.budget_max.toLocaleString('en-IN')}` : '—' },
+    { label: 'WhatsApp', value: lead.whatsapp_number || lead.custom_fields?.whatsapp_number || '—' },
+    { label: 'Alt Phone', value: lead.alternate_phone || lead.custom_fields?.alternate_phone || '—' },
   ]
 
   const timelineItems = (lead.notes || []).map((n) => ({

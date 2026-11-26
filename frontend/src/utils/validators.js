@@ -61,13 +61,18 @@ export const campaignSchema = z.object({
 })
 
 export const leadSchema = z.object({
-  name: z.string().trim().min(2, 'Lead name is required').max(255),
+  name: z.string().trim().min(2, 'Customer Name is required').max(255),
+  phone: z.string().trim().min(7, 'Mobile Number is required').max(20, 'Enter a valid mobile number'),
+  alternate_phone: optionalPhone,
+  whatsapp_number: optionalPhone,
   email: optionalEmail,
-  phone: optionalPhone,
+  source: z.string().trim().min(1, 'Lead Source is required'),
+  lead_date: z.string().optional(),
+  assigned_to: z.union([z.number(), z.string().min(1, 'Assigned Employee is required')]),
   company: z.string().trim().max(255).optional().or(z.literal('')),
-  status: z.enum(['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost']),
+  status: z.enum(['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost']).default('new'),
   note: z.string().trim().max(2000).optional().or(z.literal('')),
-  custom_fields: z.record(z.string().optional()).optional(),
+  custom_fields: z.record(z.any()).optional(),
 })
 
 export const realtorSchema = z.object({
