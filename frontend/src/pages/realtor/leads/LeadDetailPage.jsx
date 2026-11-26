@@ -4,48 +4,35 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import {
   ArrowLeftIcon,
-  ArrowPathIcon,
-  BuildingOffice2Icon,
-  CalendarDaysIcon,
   EnvelopeIcon,
-  PaperAirplaneIcon,
   PencilSquareIcon,
   PhoneIcon,
-  SignalIcon,
-  UserGroupIcon,
-} from '@heroicons/react/20/solid'
+  ClockIcon,
+} from '@heroicons/react/24/outline'
 import { realtorApi } from '@/api/realtor'
-import { Avatar } from '@/components/ui/Avatar'
-import { Alert } from '@/components/ui/Alert'
-import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { Textarea } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
-import { PageHeader } from '@/components/shared/PageHeader'
 import { ErrorState } from '@/components/shared/ErrorState'
-import { DetailItem } from '@/components/shared/DetailItem'
-import { StatusBadge } from '@/components/shared/StatusBadge'
-import { CUSTOM_FIELD_LABELS, LEAD_STATUSES, LEAD_SOURCES } from '@/utils/constants'
-import { formatDate, formatDateTime, timeAgo, titleCase } from '@/utils/formatters'
+import { EmptyState } from '@/components/ui/EmptyState'
+import {
+  LeadAbout,
+  LeadActionTiles,
+  LeadNoteComposer,
+  LeadStageRail,
+  LeadTimeline,
+} from '@/components/leads/LeadDetailUI'
+import { LEAD_STATUSES } from '@/utils/constants'
+import { formatPhone, titleCase } from '@/utils/formatters'
 import { getErrorMessage } from '@/utils/errors'
-
-const sourceLabel = (source) => LEAD_SOURCES.find((item) => item.value === source)?.label || source
-
-const displayValue = (key, value) => {
-  if (value === undefined || value === null || value === '') return '—'
-  if (key === 'preferred_visit_date') return formatDate(value)
-  if (value === 'yes') return 'Yes'
-  if (value === 'no') return 'No'
-  return titleCase(String(value))
-}
+import { cn } from '@/utils/cn'
 
 export const LeadDetailPage = () => {
   const { id: campaignId, leadId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState('activity')
   const [note, setNote] = useState('')
+  const [internalNote, setInternalNote] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(true)
 
   const { data: lead, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['realtor', 'lead', leadId],
@@ -72,311 +59,262 @@ export const LeadDetailPage = () => {
   })
 
   const noteMutation = useMutation({
-    mutationFn: () => realtorApi.leads.addNote(leadId, note.trim()),
+    mutationFn: () => {
+      const text = internalNote ? `[Internal Note] ${note.trim()}` : note.trim()
+      return realtorApi.leads.addNote(leadId, text)
+    },
     onSuccess: () => {
       setNote('')
-      toast.success('Note added')
-      queryClient.invalidateQueries({ queryKey: ['realtor', 'lead', leadId] })
+      setInternalNote(false)
+      toast.success('Note posted')
+      invalidateLead()
     },
     onError: (err) => toast.error(getErrorMessage(err, 'Could not add the note.')),
   })
 
-  const metaMutation = useMutation({
-    mutationFn: () => realtorApi.leads.resendMetaCapi(leadId),
-    onSuccess: () => toast.success('Meta event sent'),
-    onError: (err) => toast.error(getErrorMessage(err, 'Could not resend the Meta event.')),
-  })
-
   if (isLoading) return <PageLoader />
   if (isError) return <ErrorState error={error} onRetry={refetch} />
+  if (!lead) return <ErrorState error={{ message: 'Lead not found.' }} onRetry={refetch} />
 
-  const customFields = Object.entries(lead.custom_fields || {}).filter(
-    ([, value]) => value !== null && value !== undefined && value !== '',
-  )
+  const aboutItems = [
+    { label: 'Company', value: lead.company || 'Individual buyer' },
+    { label: 'Source', value: titleCase(lead.source || 'Manual') },
+    { label: 'Campaign', value: lead.campaign?.name || '—' },
+    { label: 'Configuration', value: lead.preferred_configuration || '—' },
+    { label: 'Location', value: lead.preferred_location || '—' },
+    { label: 'Budget Min', value: lead.budget_min ? `₹${lead.budget_min.toLocaleString('en-IN')}` : '—' },
+    { label: 'Budget Max', value: lead.budget_max ? `₹${lead.budget_max.toLocaleString('en-IN')}` : '—' },
+  ]
+
+  const timelineItems = (lead.notes || []).map((n) => ({
+    id: `note-${n.id}`,
+    icon: ClockIcon,
+    title: 'Note added',
+    description: n.note,
+    time: n.created_at,
+    user: n.user?.name || 'Admin',
+  }))
+
+  const pipelineSteps = [
+    { value: 'new', label: 'New' },
+    { value: 'contacted', label: 'Contacted' },
+    { value: 'follow_up', label: 'Follow up' },
+    { value: 'qualified', label: 'Qualified' },
+    { value: 'converted', label: 'Converted' },
+    { value: 'won', label: 'Won' },
+    { value: 'lost', label: 'Lost' },
+  ]
+
+  const isCustomer = lead.status === 'won' || lead.is_customer
 
   return (
-    <div>
-      <PageHeader
-        breadcrumbs={[
-          { label: 'Campaigns', to: '/realtor/campaigns' },
-          { label: lead.campaign?.name || 'Campaign', to: `/realtor/campaigns/${campaignId}` },
-          { label: lead.name },
-        ]}
-        title={
-          <span className="flex flex-wrap items-center gap-2.5">
-            {lead.name}
-            <StatusBadge status={lead.status} />
-            {lead.is_customer && <StatusBadge status="won" label="Customer" variant="success" />}
-          </span>
-        }
-        description={lead.company || lead.email || 'Lead details and activity'}
-        actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => navigate(`/realtor/campaigns/${campaignId}`)}
-            >
-              <ArrowLeftIcon className="h-4 w-4" />
-              Campaign
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => metaMutation.mutate()}
-              loading={metaMutation.isPending}
-              title="Resend this lead to Meta Conversions API"
-            >
-              <SignalIcon className="h-4 w-4" />
-              Resend Meta
-            </Button>
-            <Link to={`/realtor/campaigns/${campaignId}/leads/${leadId}/edit`}>
-              <Button size="sm">
-                <PencilSquareIcon className="h-4 w-4" />
-                Edit lead
-              </Button>
-            </Link>
-          </>
-        }
-      />
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        <div className="space-y-5 xl:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Contact</CardTitle>
-              <StatusBadge status={lead.status} />
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-4">
-                <Avatar name={lead.name} size="lg" />
-                <div className="min-w-0">
-                  <p className="text-base font-semibold text-foreground">{lead.name}</p>
-                  <p className="text-sm text-muted-foreground">{lead.company || 'Individual buyer'}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Added {formatDateTime(lead.created_at)} · {sourceLabel(lead.source) || 'Manual'}
-                  </p>
-                </div>
-              </div>
-              <dl className="mt-6 grid gap-5 sm:grid-cols-2">
-                <DetailItem label="Email">
-                  {lead.email ? (
-                    <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1.5 text-highlight hover:underline">
-                      <EnvelopeIcon className="h-4 w-4" />
-                      {lead.email}
-                    </a>
-                  ) : (
-                    '—'
-                  )}
-                </DetailItem>
-                <DetailItem label="Phone">
-                  {lead.phone ? (
-                    <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-1.5 text-highlight hover:underline">
-                      <PhoneIcon className="h-4 w-4" />
-                      {lead.phone}
-                    </a>
-                  ) : (
-                    '—'
-                  )}
-                </DetailItem>
-                <DetailItem label="Company">{lead.company || '—'}</DetailItem>
-                <DetailItem label="Campaign">
-                  <Link
-                    to={`/realtor/campaigns/${campaignId}`}
-                    className="text-highlight hover:underline"
-                  >
-                    {lead.campaign?.name || '—'}
-                  </Link>
-                </DetailItem>
-              </dl>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Qualification</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Preferences and buying signals captured with this lead.
-                </p>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {customFields.length ? (
-                <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {customFields.map(([key, value]) => (
-                    <DetailItem key={key} label={CUSTOM_FIELD_LABELS[key] || titleCase(key)}>
-                      {displayValue(key, value)}
-                    </DetailItem>
-                  ))}
-                </dl>
-              ) : (
-                <EmptyState
-                  icon={UserGroupIcon}
-                  title="No qualification details"
-                  description="Edit this lead to add budget, property type and other preferences."
-                  className="py-8"
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Notes & activity</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {lead.notes?.length || 0} note{lead.notes?.length === 1 ? '' : 's'} on this lead
-                </p>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Textarea
-                  rows={2}
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder="Add a call summary, follow-up or objection…"
-                  className="min-h-[64px] flex-1"
-                />
-                <Button
-                  className="sm:self-end"
-                  onClick={() => noteMutation.mutate()}
-                  disabled={!note.trim()}
-                  loading={noteMutation.isPending}
-                >
-                  <PaperAirplaneIcon className="h-4 w-4" />
-                  Add note
-                </Button>
-              </div>
-
-              <div className="mt-5">
-                {lead.notes?.length ? (
-                  <ol className="relative space-y-5 border-l border-border pl-5">
-                    {[...lead.notes].reverse().map((item) => (
-                      <li key={item.id} className="relative">
-                        <span className="absolute -left-[26px] top-1.5 h-2 w-2 rounded-full bg-primary ring-4 ring-card" />
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Avatar name={item.user?.name || 'Team'} size="xs" />
-                          <span className="text-xs font-semibold text-foreground">
-                            {item.user?.name || 'Team'}
-                          </span>
-                          <span className="text-[11px] text-muted-foreground">
-                            {timeAgo(item.created_at)}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                          {item.note}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="rounded-lg bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">
-                    No notes yet. The stage changes you make will also be recorded here.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle>Pipeline stage</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Select
-                value={lead.status}
-                onChange={(event) => statusMutation.mutate(event.target.value)}
-                disabled={statusMutation.isPending}
-              >
-                {LEAD_STATUSES.map((status) => (
-                  <option key={status.value} value={status.value}>
-                    {status.label}
-                  </option>
-                ))}
-              </Select>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Changing the stage updates the lead instantly and records an automatic note.
-              </p>
-              {statusMutation.isError && (
-                <Alert variant="danger">{getErrorMessage(statusMutation.error)}</Alert>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="space-y-4">
-                <DetailItem label="Source">{sourceLabel(lead.source) || 'Manual'}</DetailItem>
-                <DetailItem label="Campaign">{lead.campaign?.name || '—'}</DetailItem>
-                <DetailItem label="Added on">{formatDateTime(lead.created_at)}</DetailItem>
-                <DetailItem label="Last updated">{formatDateTime(lead.updated_at)}</DetailItem>
-              </dl>
-            </CardContent>
-          </Card>
-
-          {lead.inventory_unit && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Interested unit</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-highlight">
-                    <BuildingOffice2Icon className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      {lead.inventory_unit.full_path || lead.inventory_unit.label}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {lead.inventory_unit.layout ? titleCase(lead.inventory_unit.layout) : '—'}
-                    </p>
-                  </div>
-                </div>
-                <StatusBadge status={lead.inventory_unit.availability_status} />
-                <Link
-                  to="/realtor/inventory"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-highlight hover:underline"
-                >
-                  <ArrowPathIcon className="h-3.5 w-3.5" />
-                  Open inventory
-                </Link>
-              </CardContent>
-            </Card>
+    <div className="space-y-4">
+      {/* Top Breadcrumb Nav */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+          <Link to="/realtor/campaigns" className="transition hover:text-slate-900">
+            Campaigns
+          </Link>
+          <span aria-hidden="true">/</span>
+          {lead.campaign && (
+            <>
+              <Link to={`/realtor/campaigns/${campaignId}`} className="transition hover:text-slate-900">
+                {lead.campaign.name}
+              </Link>
+              <span aria-hidden="true">/</span>
+            </>
           )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => metaMutation.mutate()}
-                loading={metaMutation.isPending}
-              >
-                <SignalIcon className="h-4 w-4" />
-                Resend Meta CAPI event
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => navigate(`/realtor/campaigns/${campaignId}/import`)}
-              >
-                <CalendarDaysIcon className="h-4 w-4" />
-                Import more leads
-              </Button>
-            </CardContent>
-          </Card>
+          <span className="font-medium text-slate-900">{lead.name}</span>
+        </nav>
+        <div className="flex items-center gap-2">
+          <Link to={`/realtor/campaigns/${campaignId}/leads/${leadId}/edit`}>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+            >
+              <PencilSquareIcon className="h-3.5 w-3.5" />
+              Edit Lead
+            </button>
+          </Link>
         </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Left Card matching Pic 1 */}
+        <aside className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            {/* Top Stage Pill */}
+            <div className="flex items-center justify-between">
+              <span className="rounded bg-[#fef9c3] px-2.5 py-0.5 text-xs font-semibold text-[#854d0e] border border-[#fef08a] capitalize">
+                {lead.status === 'followup' ? 'follow up' : lead.status}
+              </span>
+              {isCustomer && (
+                <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                  Customer
+                </span>
+              )}
+            </div>
+
+            {/* Lead Name & Subtitle */}
+            <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">{lead.name}</h1>
+            <p className="mt-0.5 text-sm font-normal text-slate-500">{lead.company || '—'}</p>
+
+            {/* Contact Details */}
+            <div className="mt-3 space-y-1.5 text-sm text-slate-600">
+              {lead.email ? (
+                <a
+                  href={`mailto:${lead.email}`}
+                  className="flex items-center gap-2 hover:text-blue-600 transition truncate"
+                >
+                  <EnvelopeIcon className="h-4 w-4 text-slate-400 shrink-0" />
+                  <span className="truncate">{lead.email}</span>
+                </a>
+              ) : null}
+              {lead.phone ? (
+                <a
+                  href={`tel:${lead.phone}`}
+                  className="flex items-center gap-2 hover:text-blue-600 transition"
+                >
+                  <PhoneIcon className="h-4 w-4 text-slate-400 shrink-0" />
+                  <span>{formatPhone(lead.phone)}</span>
+                </a>
+              ) : null}
+            </div>
+
+            {/* Assigned Salesperson Box */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Assigned Salesperson
+                </p>
+              </div>
+              <div className="mt-2 flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                  {(lead.campaign?.name || 'AD')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {lead.assignee?.name || 'Admin'}
+                  </p>
+                  <p className="truncate text-xs text-slate-400">
+                    {lead.assignee?.email || 'admin@iconicpages.com'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Action Tiles: Call, WhatsApp, Note, Activity */}
+            <div className="mt-4">
+              <LeadActionTiles
+                phone={lead.phone}
+                onNote={() => {
+                  setTab('activity')
+                  document.getElementById('realtor-note-input')?.focus()
+                }}
+                onActivity={() => setTab('activity')}
+                onCall={() => {
+                  if (lead.phone) window.location.href = `tel:${lead.phone}`
+                }}
+              />
+            </div>
+
+            {/* About Lead Section */}
+            <div className="mt-4">
+              <LeadAbout
+                items={aboutItems}
+                open={aboutOpen}
+                onToggle={() => setAboutOpen((v) => !v)}
+                onEdit={() => navigate(`/realtor/campaigns/${campaignId}/leads/${leadId}/edit`)}
+              />
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className={cn(
+                  'rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white font-medium text-sm px-4 py-2.5 shadow-sm transition cursor-pointer',
+                  isCustomer && 'opacity-70 cursor-default',
+                )}
+                onClick={() => statusMutation.mutate('won')}
+                disabled={isCustomer}
+              >
+                {isCustomer ? 'Converted to Customer' : 'Convert to Customer'}
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Right Section matching Pic 1 */}
+        <section className="min-w-0 space-y-4">
+          {/* Segmented Pipeline Ribbon */}
+          <LeadStageRail
+            steps={pipelineSteps}
+            value={lead.status === 'followup' ? 'follow_up' : lead.status}
+            onSelect={(stage) => {
+              const mapped = stage === 'follow_up' ? 'contacted' : stage
+              statusMutation.mutate(mapped)
+            }}
+          />
+
+          {/* Underline Tabs matching Pic 1 */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="flex items-center gap-6 border-b border-slate-200 px-4 pt-3 overflow-x-auto scrollbar-thin">
+              <button
+                type="button"
+                onClick={() => setTab('activity')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'activity' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Activity Timeline
+                {tab === 'activity' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('notes')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'notes' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Notes ({timelineItems.length})
+                {tab === 'notes' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+            </div>
+
+            {/* Note Composer & Alternating Timeline */}
+            <div className="p-4 space-y-4">
+              <LeadNoteComposer
+                id="realtor-note-input"
+                value={note}
+                onChange={setNote}
+                onSubmit={() => noteMutation.mutate()}
+                pending={noteMutation.isPending}
+                placeholder="Write a note..."
+                isInternal={internalNote}
+                onInternalChange={setInternalNote}
+              />
+              <LeadTimeline
+                items={timelineItems}
+                empty={
+                  <EmptyState
+                    icon={ClockIcon}
+                    title="No activity yet"
+                    description="Notes and stage updates will appear here."
+                  />
+                }
+              />
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   )
