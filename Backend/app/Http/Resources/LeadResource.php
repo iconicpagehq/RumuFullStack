@@ -17,6 +17,8 @@ class LeadResource extends JsonResource
             'phone' => $this->phone,
             'company' => $this->company,
             'status' => $this->status,
+            'stage' => $this->enterprise_stage ?? $this->status,
+            'enterprise_stage' => $this->enterprise_stage,
             'status_color' => $this->status_color,
             'priority' => $this->priority,
             'deal_value' => $this->deal_value,

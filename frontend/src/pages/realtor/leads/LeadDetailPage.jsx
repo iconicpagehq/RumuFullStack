@@ -105,6 +105,14 @@ export const LeadDetailPage = () => {
     { value: 'lost', label: 'Lost' },
   ]
 
+  const currentStage =
+    lead.enterprise_stage ||
+    (lead.status === 'won'
+      ? 'converted'
+      : lead.status === 'followup'
+      ? 'follow_up'
+      : lead.status)
+
   const isCustomer = lead.status === 'won' || lead.is_customer
 
   return (
@@ -146,7 +154,7 @@ export const LeadDetailPage = () => {
             {/* Top Stage Pill */}
             <div className="flex items-center justify-between">
               <span className="rounded bg-[#fef9c3] px-2.5 py-0.5 text-xs font-semibold text-[#854d0e] border border-[#fef08a] capitalize">
-                {lead.status === 'followup' ? 'follow up' : lead.status}
+                {currentStage === 'follow_up' ? 'follow up' : currentStage}
               </span>
               {isCustomer && (
                 <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
@@ -238,7 +246,7 @@ export const LeadDetailPage = () => {
                   'rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white font-medium text-sm px-4 py-2.5 shadow-sm transition cursor-pointer',
                   isCustomer && 'opacity-70 cursor-default',
                 )}
-                onClick={() => statusMutation.mutate('won')}
+                onClick={() => statusMutation.mutate('converted')}
                 disabled={isCustomer}
               >
                 {isCustomer ? 'Converted to Customer' : 'Convert to Customer'}
@@ -252,10 +260,9 @@ export const LeadDetailPage = () => {
           {/* Segmented Pipeline Ribbon */}
           <LeadStageRail
             steps={pipelineSteps}
-            value={lead.status === 'followup' ? 'follow_up' : lead.status}
+            value={currentStage}
             onSelect={(stage) => {
-              const mapped = stage === 'follow_up' ? 'contacted' : stage
-              statusMutation.mutate(mapped)
+              statusMutation.mutate(stage)
             }}
           />
 

@@ -417,9 +417,9 @@ export const LeadDetailPage = () => {
               { value: 'won', label: 'Won' },
               { value: 'lost', label: 'Lost' },
             ]}
-            value={lead.stage === 'followup' ? 'follow_up' : lead.stage}
-            onSelect={(stage) => openStageModal(stage)}
-            canSelect={(stage) => allowedStages.includes(stage)}
+            value={lead.stage === 'followup' ? 'follow_up' : (lead.stage === 'won' ? 'converted' : lead.stage)}
+            onSelect={(stage) => openStageModal(stage === 'converted' ? 'won' : (stage === 'follow_up' ? 'contacted' : stage))}
+            canSelect={(stage) => allowedStages.includes(stage === 'converted' ? 'won' : (stage === 'follow_up' ? 'contacted' : stage))}
             pending={stageOpen}
           />
 

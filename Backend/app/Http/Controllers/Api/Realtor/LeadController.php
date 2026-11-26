@@ -230,15 +230,31 @@ class LeadController extends ApiController
         $this->authorize('updateStatus', $lead);
 
         $validated = $request->validate([
-            'status' => 'required|in:new,contacted,qualified,proposal,negotiation,won,lost',
+            'status' => 'required|in:new,contacted,qualified,proposal,negotiation,won,lost,converted,follow_up',
         ]);
 
-        $lead->update(['status' => $validated['status']]);
+        $inputStatus = $validated['status'];
+        $status = $inputStatus;
+        if ($inputStatus === 'converted') {
+            $status = 'won';
+        } elseif ($inputStatus === 'follow_up') {
+            $status = 'contacted';
+        }
+
+        $lead->update([
+            'status' => $status,
+            'enterprise_stage' => $inputStatus,
+            'won_at' => $status === 'won' ? ($lead->won_at ?? now()) : null,
+        ]);
 
         $this->availabilityService->syncFromLeadStatus($lead->fresh(), $request->user());
-        $lead->addNote('Status updated to ' . ucfirst($validated['status']), $request->user()->id);
+        
+        $noteText = $inputStatus === 'converted'
+            ? 'Lead converted to customer'
+            : ('Status updated to ' . ucfirst($inputStatus === 'follow_up' ? 'Follow up' : $inputStatus));
+        $lead->addNote($noteText, $request->user()->id);
 
-        $lead->load(['campaign', 'inventoryUnit.floor.tower.project']);
+        $lead->load(['campaign', 'inventoryUnit.floor.tower.project', 'notes.user']);
 
         return $this->success(new LeadResource($lead), 'Status updated.');
     }

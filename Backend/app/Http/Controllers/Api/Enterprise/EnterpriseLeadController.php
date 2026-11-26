@@ -257,7 +257,7 @@ class EnterpriseLeadController extends EnterpriseApiController
         $this->ensureLeadAccess($request, $lead);
 
         $validated = $request->validate([
-            'stage' => 'required|in:' . implode(',', Lead::ENTERPRISE_STAGES),
+            'stage' => 'required|in:' . implode(',', Lead::ENTERPRISE_STAGES) . ',converted,follow_up',
             'note' => 'nullable|string|max:5000',
             'deal_value' => 'nullable|numeric|min:0',
             'lost_reason' => 'nullable|string|max:1000',
@@ -268,12 +268,19 @@ class EnterpriseLeadController extends EnterpriseApiController
             'preferred_configuration' => 'nullable|string|max:100',
         ]);
 
+        $stage = $validated['stage'];
+        if ($stage === 'converted') {
+            $stage = 'won';
+        } elseif ($stage === 'follow_up') {
+            $stage = 'contacted';
+        }
+
         $lead = $this->leads->updateStage(
             $lead,
             $this->enterprise($request),
             $request->user(),
             $this->membership($request),
-            $validated['stage'],
+            $stage,
             $validated
         );
 
