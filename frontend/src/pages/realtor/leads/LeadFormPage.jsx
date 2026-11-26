@@ -11,29 +11,11 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { FormField, Input, Select, Textarea } from '@/components/ui/Input'
+import { FormField, Input, Select } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
-import { CUSTOM_FIELD_LABELS, CUSTOM_FIELD_OPTIONS, LEAD_STATUSES } from '@/utils/constants'
-import { titleCase } from '@/utils/formatters'
+import { LEAD_STATUSES } from '@/utils/constants'
 import { applyServerErrors, getErrorMessage } from '@/utils/errors'
 import { leadSchema } from '@/utils/validators'
-
-const SELECT_FIELDS = [
-  'client_type',
-  'property_type',
-  'configuration',
-  'budget_range',
-  'purpose',
-  'family_size',
-  'construction_status',
-  'site_visit_required',
-  'lead_source',
-  'lead_priority',
-  'buying_timeline',
-  'funding_type',
-]
-
-const TEXT_FIELDS = ['preferred_location', 'project_name', 'city', 'landmarks']
 
 export const LeadFormPage = () => {
   const { id: campaignId, leadId } = useParams()
@@ -136,7 +118,7 @@ export const LeadFormPage = () => {
         title={isEdit ? 'Edit lead' : 'Add a lead'}
         description={
           isEdit
-            ? 'Keep contact and qualification details up to date.'
+            ? 'Keep contact details up to date.'
             : 'Capture a lead manually and add the details your team needs.'
         }
       />
@@ -206,41 +188,6 @@ export const LeadFormPage = () => {
                 />
               </FormField>
             )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Qualification</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SELECT_FIELDS.map((field) => (
-              <FormField key={field} label={CUSTOM_FIELD_LABELS[field]} htmlFor={`cf-${field}`}>
-                <Select id={`cf-${field}`} {...register(`custom_fields.${field}`)}>
-                  <option value="">Not specified</option>
-                  {CUSTOM_FIELD_OPTIONS[field].map((option) => (
-                    <option key={option} value={option}>
-                      {titleCase(option)}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-            ))}
-            {TEXT_FIELDS.map((field) => (
-              <FormField key={field} label={CUSTOM_FIELD_LABELS[field]} htmlFor={`cf-${field}`}>
-                <Input
-                  id={`cf-${field}`}
-                  placeholder={field === 'landmarks' ? 'Nearby landmarks' : 'Optional'}
-                  {...register(`custom_fields.${field}`)}
-                />
-              </FormField>
-            ))}
-            <FormField
-              label={CUSTOM_FIELD_LABELS.preferred_visit_date}
-              htmlFor="cf-preferred_visit_date"
-            >
-              <Input id="cf-preferred_visit_date" type="date" {...register('custom_fields.preferred_visit_date')} />
-            </FormField>
           </CardContent>
         </Card>
 
