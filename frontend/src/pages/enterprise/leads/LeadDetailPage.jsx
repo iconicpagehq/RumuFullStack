@@ -80,6 +80,7 @@ export const LeadDetailPage = () => {
 
   const [tab, setTab] = useState('activity')
   const [note, setNote] = useState('')
+  const [internalNote, setInternalNote] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [stageOpen, setStageOpen] = useState(false)
@@ -103,10 +104,14 @@ export const LeadDetailPage = () => {
   })
 
   const noteMutation = useMutation({
-    mutationFn: () => enterpriseApi.leads.addNote(lead.id, note.trim()),
+    mutationFn: () => {
+      const text = internalNote ? `[Internal Note] ${note.trim()}` : note.trim()
+      return enterpriseApi.leads.addNote(lead.id, text)
+    },
     onSuccess: () => {
-      toast.success('Note added')
+      toast.success('Note posted')
       setNote('')
+      setInternalNote(false)
       queryClient.invalidateQueries({ queryKey: ['enterprise', 'lead', lead.id] })
       queryClient.invalidateQueries({ queryKey: ['enterprise', 'dashboard'] })
     },
@@ -268,66 +273,86 @@ export const LeadDetailPage = () => {
 
       <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-4">
-          <Card className="p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <StageBadge stage={lead.stage} />
-              <PriorityBadge priority={lead.priority} />
-              {isCustomer && <StatusBadge status="won" label="Customer" variant="success" />}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            {/* Top Stage Pill */}
+            <div className="flex items-center justify-between">
+              <span className="rounded bg-[#fef9c3] px-2.5 py-0.5 text-xs font-semibold text-[#854d0e] border border-[#fef08a] capitalize">
+                {stageLabel(lead.stage || 'new').toLowerCase()}
+              </span>
+              {isCustomer && (
+                <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                  Customer
+                </span>
+              )}
             </div>
 
-            <h1 className="mt-3 text-xl font-semibold leading-tight text-foreground">{lead.name}</h1>
-            {lead.company && <p className="mt-1 text-sm text-muted-foreground">{lead.company}</p>}
+            {/* Lead Name & Subtitle */}
+            <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">{lead.name}</h1>
+            <p className="mt-0.5 text-sm font-normal text-slate-500">{lead.company || '—'}</p>
 
-            <div className="mt-4 space-y-2 text-sm">
+            {/* Contact Details */}
+            <div className="mt-3 space-y-1.5 text-sm text-slate-600">
               {lead.email ? (
                 <a
                   href={`mailto:${lead.email}`}
-                  className="flex items-center gap-2 break-all text-muted-foreground transition hover:text-highlight"
+                  className="flex items-center gap-2 hover:text-blue-600 transition truncate"
                 >
-                  <EnvelopeIcon className="h-4 w-4 shrink-0" />
-                  {lead.email}
+                  <EnvelopeIcon className="h-4 w-4 text-slate-400 shrink-0" />
+                  <span className="truncate">{lead.email}</span>
                 </a>
               ) : null}
               {lead.phone ? (
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <PhoneIcon className="h-4 w-4 shrink-0" />
-                  {formatPhone(lead.phone)}
-                </span>
+                <a
+                  href={`tel:${lead.phone}`}
+                  className="flex items-center gap-2 hover:text-blue-600 transition"
+                >
+                  <PhoneIcon className="h-4 w-4 text-slate-400 shrink-0" />
+                  <span>{formatPhone(lead.phone)}</span>
+                </a>
               ) : null}
             </div>
 
-            <div className="mt-5 rounded-xl border border-border bg-muted/30 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Assigned salesperson
-              </p>
+            {/* Assigned Salesperson Card */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Assigned Salesperson
+                </p>
+                {canAssignLeads && (
+                  <button
+                    type="button"
+                    onClick={() => setAssignOpen(true)}
+                    className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    Reassign
+                  </button>
+                )}
+              </div>
               {lead.assignee ? (
                 <div className="mt-2 flex items-center gap-2.5">
-                  <Avatar name={lead.assignee.name} size="sm" />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                    {(lead.assignee.name || 'U')
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">
+                    <p className="truncate text-sm font-semibold text-slate-900">
                       {lead.assignee.name}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {lead.team?.name || 'No team'}
+                    <p className="truncate text-xs text-slate-400">
+                      {lead.assignee.email || lead.team?.name || 'admin@iconicpages.com'}
                     </p>
                   </div>
                 </div>
               ) : (
-                <p className="mt-1.5 text-xs italic text-muted-foreground">
-                  No sales employee assigned yet.
-                </p>
-              )}
-              {canAssignLeads && (
-                <button
-                  type="button"
-                  onClick={() => setAssignOpen(true)}
-                  className="mt-2 text-xs font-semibold text-highlight hover:underline"
-                >
-                  {lead.assignee ? 'Reassign lead' : 'Assign lead'}
-                </button>
+                <p className="mt-1.5 text-xs italic text-slate-400">No sales employee assigned yet.</p>
               )}
             </div>
 
+            {/* 4 Action Tiles: Call, WhatsApp, Note, Activity */}
             <div className="mt-4">
               <LeadActionTiles
                 phone={lead.phone}
@@ -336,55 +361,149 @@ export const LeadDetailPage = () => {
                   document.getElementById('lead-note-input')?.focus()
                 }}
                 onActivity={() => setTab('activity')}
+                onCall={() => {
+                  if (lead.phone) window.location.href = `tel:${lead.phone}`
+                }}
               />
             </div>
 
+            {/* About Lead Section */}
             <div className="mt-4">
-              <LeadAbout items={aboutItems} open={aboutOpen} onToggle={() => setAboutOpen((value) => !value)} />
+              <LeadAbout
+                items={aboutItems}
+                open={aboutOpen}
+                onToggle={() => setAboutOpen((v) => !v)}
+                onEdit={() => setEditOpen(true)}
+              />
             </div>
 
-            <div className="mt-4 space-y-2">
-              <Button
-                className="w-full bg-success text-success-foreground hover:bg-emerald-700"
+            {/* Convert to Customer & Delete Lead Buttons */}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className={cn(
+                  'rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white font-medium text-sm px-4 py-2.5 shadow-sm transition cursor-pointer',
+                  !canConvert && 'opacity-60 cursor-not-allowed',
+                )}
                 onClick={() => openStageModal('won')}
                 disabled={!canConvert}
-                title={
-                  canConvert
-                    ? undefined
-                    : isCustomer
-                      ? 'This lead is already a customer'
-                      : 'Qualify or negotiate the lead before converting'
-                }
               >
-                <CheckCircleIcon className="h-4 w-4" />
-                {isCustomer ? 'Converted to customer' : 'Convert to Customer'}
-              </Button>
+                {isCustomer ? 'Converted to Customer' : 'Convert to Customer'}
+              </button>
               {(isAdmin || isManager) && (
-                <Button
-                  variant="ghost"
-                  className="w-full justify-center text-destructive hover:bg-destructive/10 hover:text-destructive"
+                <button
+                  type="button"
+                  className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
                   onClick={() => setDeleteOpen(true)}
                 >
-                  <TrashIcon className="h-4 w-4" />
                   Delete Lead
-                </Button>
+                </button>
               )}
             </div>
-          </Card>
+          </div>
         </aside>
 
         <section className="min-w-0 space-y-4">
           <LeadStageRail
-            steps={ENTERPRISE_STAGES}
-            value={lead.stage}
+            steps={[
+              { value: 'new', label: 'New' },
+              { value: 'contacted', label: 'Contacted' },
+              { value: 'follow_up', label: 'Follow up' },
+              { value: 'qualified', label: 'Qualified' },
+              ...(lead.stage === 'site_visit_scheduled' ? [{ value: 'site_visit_scheduled', label: 'Site visit scheduled' }] : []),
+              ...(lead.stage === 'site_visit_completed' ? [{ value: 'site_visit_completed', label: 'Site visit completed' }] : []),
+              ...(lead.stage === 'negotiation' ? [{ value: 'negotiation', label: 'Negotiation' }] : []),
+              { value: 'converted', label: 'Converted' },
+              { value: 'won', label: 'Won' },
+              { value: 'lost', label: 'Lost' },
+            ]}
+            value={lead.stage === 'followup' ? 'follow_up' : lead.stage}
             onSelect={(stage) => openStageModal(stage)}
             canSelect={(stage) => allowedStages.includes(stage)}
             pending={stageOpen}
           />
 
-          <Card className="overflow-hidden">
-            <div className="px-4 pt-3">
-              <Tabs tabs={tabs} value={tab} onChange={setTab} />
+          <Card className="overflow-hidden border border-slate-200 shadow-sm">
+            {/* Underline Tabs matching Pic 1 */}
+            <div className="flex items-center gap-6 border-b border-slate-200 px-4 pt-3 overflow-x-auto scrollbar-thin">
+              <button
+                type="button"
+                onClick={() => setTab('activity')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'activity' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Activity Timeline
+                {tab === 'activity' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('notes')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'notes' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Notes
+                {tab === 'notes' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('followups')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'followups' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Follow Ups
+                {tab === 'followups' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('audit')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'audit' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Status Audit Trail ({statusActivities.length})
+                {tab === 'audit' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('calls')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'calls' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Calls {leadCallCount ? `(${leadCallCount})` : ''}
+                {tab === 'calls' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('visits')}
+                className={cn(
+                  'relative pb-3 text-sm font-medium transition cursor-pointer whitespace-nowrap',
+                  tab === 'visits' ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800',
+                )}
+              >
+                Site Visits ({visits.length})
+                {tab === 'visits' && (
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-blue-600 rounded-full" />
+                )}
+              </button>
             </div>
 
             {tab === 'activity' && (
@@ -395,7 +514,9 @@ export const LeadDetailPage = () => {
                   onChange={setNote}
                   onSubmit={() => noteMutation.mutate()}
                   pending={noteMutation.isPending}
-                  placeholder="Write a note for the team…"
+                  placeholder="Write a note..."
+                  isInternal={internalNote}
+                  onInternalChange={setInternalNote}
                 />
                 <LeadTimeline
                   items={activityItems}
@@ -417,7 +538,9 @@ export const LeadDetailPage = () => {
                   onChange={setNote}
                   onSubmit={() => noteMutation.mutate()}
                   pending={noteMutation.isPending}
-                  placeholder="Write a note for the team…"
+                  placeholder="Write a note..."
+                  isInternal={internalNote}
+                  onInternalChange={setInternalNote}
                 />
                 <LeadTimeline
                   items={noteItems}
