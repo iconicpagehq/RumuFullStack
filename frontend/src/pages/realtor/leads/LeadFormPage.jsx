@@ -129,6 +129,7 @@ export const LeadFormPage = () => {
           'whatsapp_number',
           'email',
           'source',
+          'lead_source',
           'lead_date',
           'assigned_to',
           'company',
@@ -136,7 +137,10 @@ export const LeadFormPage = () => {
           'note',
         ])
       ) {
-        setGeneralError(getErrorMessage(err, 'Could not save the lead.'))
+        const errorDetails = err?.response?.data?.errors
+          ? Object.values(err.response.data.errors).flat().join(' ')
+          : null
+        setGeneralError(errorDetails || getErrorMessage(err, 'Could not save the lead.'))
       }
     },
   })
