@@ -15,9 +15,13 @@ export function MessageThread({
   const [notes, setNotes] = useState(conversation?.internal_notes || '')
   const [showNotes, setShowNotes] = useState(false)
   const messagesEndRef = useRef(null)
+  const inputRef = useRef(null)
 
   useEffect(() => {
     setNotes(conversation?.internal_notes || '')
+    if (conversation?.id) {
+      setTimeout(() => inputRef.current?.focus(), 100)
+    }
   }, [conversation?.id, conversation?.internal_notes])
 
   useEffect(() => {
@@ -179,6 +183,7 @@ export function MessageThread({
       <div className="bg-white border-t border-slate-200 p-3">
         <form onSubmit={handleSend} className="flex items-center space-x-2">
           <input
+            ref={inputRef}
             type="text"
             placeholder={`Reply to ${conversation.participant_name || 'customer'} via ${isWhatsApp ? 'WhatsApp' : isInstagram ? 'Instagram' : 'Messenger'}...`}
             value={inputText}

@@ -215,7 +215,9 @@ export const LeadDetailPage = () => {
             {/* 4 Action Tiles: Call, WhatsApp, Note, Activity */}
             <div className="mt-4">
               <LeadActionTiles
-                phone={lead.phone}
+                phone={lead.phone || lead.whatsapp_number || lead.custom_fields?.whatsapp_number}
+                leadName={lead.name}
+                leadId={lead.id}
                 onNote={() => {
                   setTab('activity')
                   document.getElementById('realtor-note-input')?.focus()

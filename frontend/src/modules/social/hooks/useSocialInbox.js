@@ -53,6 +53,7 @@ export function useSocialInbox(initialFilters = {}) {
     conversations: conversationsQuery.data?.data || conversationsQuery.data || [],
     pagination: conversationsQuery.data?.meta || null,
     isConversationsLoading: conversationsQuery.isLoading,
+    refetchConversations: conversationsQuery.refetch,
     selectedConversationId,
     setSelectedConversationId,
     currentThread: threadQuery.data,

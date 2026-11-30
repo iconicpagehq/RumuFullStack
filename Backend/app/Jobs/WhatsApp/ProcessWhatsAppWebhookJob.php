@@ -225,6 +225,71 @@ class ProcessWhatsAppWebhookJob implements ShouldQueue
         ]);
 
         $contact->update(['last_active_at' => now()]);
+
+        // Sync to Unified Social Inbox (SocialConversation & SocialMessage)
+        try {
+            $socialPage = \Illuminate\Support\Facades\DB::table('social_pages')
+                ->where('platform', 'whatsapp')
+                ->where(function ($q) use ($account) {
+                    $q->where('external_id', $account->phone_number_id)
+                      ->orWhere('external_id', preg_replace('/\D/', '', $account->display_phone_number));
+                })
+                ->first();
+
+            $socialPageId = $socialPage?->id ?: 8;
+            $cleanFrom = preg_replace('/[^0-9]/', '', $fromWaId);
+
+            $socialConv = \App\Models\Social\SocialConversation::where('platform', 'whatsapp')
+                ->where(function ($q) use ($cleanFrom) {
+                    $last10 = substr($cleanFrom, -10);
+                    $q->where('participant_id', 'like', "%{$last10}")
+                      ->orWhere('participant_username', 'like', "%{$last10}");
+                })
+                ->first();
+
+            if (!$socialConv) {
+                $socialConv = \App\Models\Social\SocialConversation::create([
+                    'company_id' => $account->company_id,
+                    'user_id' => $account->user_id ?: 16,
+                    'social_page_id' => $socialPageId,
+                    'platform' => 'whatsapp',
+                    'external_id' => "wa_conv_{$socialPageId}_{$cleanFrom}",
+                    'participant_id' => $cleanFrom,
+                    'participant_name' => $profileName ?: "+{$cleanFrom}",
+                    'participant_username' => $cleanFrom,
+                    'last_message_text' => $content,
+                    'last_message_at' => $sentTimestamp,
+                    'unread_count' => 1,
+                ]);
+            } else {
+                $socialConv->update([
+                    'last_message_text' => $content,
+                    'last_message_at' => $sentTimestamp,
+                    'unread_count' => $socialConv->unread_count + 1,
+                ]);
+            }
+
+            \App\Models\Social\SocialMessage::updateOrCreate(
+                [
+                    'social_conversation_id' => $socialConv->id,
+                    'external_id' => $metaMsgId,
+                ],
+                [
+                    'company_id' => $socialConv->company_id,
+                    'user_id' => $socialConv->user_id,
+                    'platform' => 'whatsapp',
+                    'sender_id' => $cleanFrom,
+                    'sender_name' => $profileName ?: "+{$cleanFrom}",
+                    'recipient_id' => $account->phone_number_id,
+                    'message_text' => $content,
+                    'attachments' => $mediaUrl ? [['type' => $msgType, 'url' => $mediaUrl]] : null,
+                    'is_from_page' => false,
+                    'sent_at' => $sentTimestamp,
+                ]
+            );
+        } catch (\Throwable $se) {
+            Log::warning("Could not sync incoming WhatsApp message to SocialMessage: {$se->getMessage()}");
+        }
     }
 
     /**

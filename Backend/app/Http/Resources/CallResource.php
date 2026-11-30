@@ -94,8 +94,21 @@ class CallResource extends JsonResource
             'recorder_source',
             'original_filename',
             'match_confidence',
+            'match_method',
             'consent_copy_version',
             'recording_original_filename',
+            'call_log_row_id',
+            'call_log_timestamp',
+            'call_log_duration',
+            'phone_account_id',
+            'phone_account_component',
+            'work_sim_result',
+            'recorder_file_name',
+            'recorder_mime_type',
+            'recorder_duration',
+            'recorder_source_uri',
+            'call_log_metadata',
+            'diagnostics',
         ];
 
         $visible = array_intersect_key($meta, array_flip($allowed));

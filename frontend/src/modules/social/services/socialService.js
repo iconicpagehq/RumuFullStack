@@ -74,6 +74,11 @@ export const socialService = {
     return res.data
   },
 
+  findOrCreateConversation: async ({ platform = 'whatsapp', phone, name }) => {
+    const res = await api.post('/social/inbox/conversations/find-or-create', { platform, phone, name })
+    return res.data
+  },
+
   getMessages: async (conversationId) => {
     const res = await api.get(`/social/inbox/conversations/${conversationId}/messages`)
     return res.data

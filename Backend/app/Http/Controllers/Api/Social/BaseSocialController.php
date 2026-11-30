@@ -60,7 +60,7 @@ abstract class BaseSocialController extends ApiController
         if ($ctx['company_id']) {
             return $query->where('company_id', $ctx['company_id']);
         }
-        return $query->where('user_id', $ctx['user_id'])->whereNull('company_id');
+        return $query->where('user_id', $ctx['user_id']);
     }
 }
 

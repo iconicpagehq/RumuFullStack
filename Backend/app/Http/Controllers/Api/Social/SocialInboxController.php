@@ -59,6 +59,86 @@ class SocialInboxController extends BaseSocialController
     }
 
     /**
+     * Find or create conversation by phone/participant.
+     * POST /api/v1/social/inbox/conversations/find-or-create
+     */
+    public function findOrCreateConversation(Request $request)
+    {
+        $request->validate([
+            'platform' => 'required|in:whatsapp,facebook,instagram',
+            'phone' => 'required|string|max:50',
+            'name' => 'nullable|string|max:255',
+        ]);
+
+        $rawPhone = (string) $request->input('phone');
+        $digits = preg_replace('/[^0-9]/', '', $rawPhone);
+        if (strlen($digits) === 10) {
+            $normalizedPhone = '91' . $digits;
+        } else {
+            $normalizedPhone = $digits;
+        }
+
+        $name = (string) $request->input('name') ?: "Lead +{$normalizedPhone}";
+        $user = $request->user();
+
+        // Check if existing conversation matches this phone or last 10 digits
+        $last10 = substr($digits, -10);
+        $conv = SocialConversation::where('platform', 'whatsapp')
+            ->where(function ($q) use ($normalizedPhone, $last10) {
+                $q->where('participant_id', $normalizedPhone)
+                  ->orWhere('participant_id', 'like', "%{$last10}")
+                  ->orWhere('participant_username', 'like', "%{$last10}");
+            })
+            ->when($user->company_id, fn($q) => $q->where('company_id', $user->company_id))
+            ->orderBy('last_message_at', 'desc')
+            ->first();
+
+        if (!$conv) {
+            // Find active WhatsApp page matching system phone number ID or active account
+            $activePhoneId = config('services.whatsapp.phone_number_id');
+            $page = null;
+            if ($activePhoneId) {
+                $page = \App\Models\Social\SocialPage::where('platform', 'whatsapp')
+                    ->where('external_id', (string) $activePhoneId)
+                    ->first();
+            }
+
+            if (!$page) {
+                $page = \App\Models\Social\SocialPage::where('platform', 'whatsapp')
+                    ->where(function ($q) use ($user) {
+                        $q->where('user_id', $user->id)
+                          ->when($user->company_id, fn($sq) => $sq->orWhere('company_id', $user->company_id));
+                    })
+                    ->where('is_active', true)
+                    ->first();
+            }
+
+            if (!$page) {
+                $page = \App\Models\Social\SocialPage::where('platform', 'whatsapp')->where('is_active', true)->first();
+            }
+            if (!$page) {
+                $page = \App\Models\Social\SocialPage::where('platform', 'whatsapp')->first();
+            }
+
+            $conv = SocialConversation::create([
+                'social_page_id' => $page ? $page->id : 8,
+                'external_id' => 'conv_wa_' . $normalizedPhone,
+                'company_id' => $user->company_id,
+                'user_id' => $user->id,
+                'platform' => 'whatsapp',
+                'participant_id' => $normalizedPhone,
+                'participant_name' => $name,
+                'participant_username' => $normalizedPhone,
+                'last_message_text' => 'Conversation opened',
+                'last_message_at' => Carbon::now(),
+                'unread_count' => 0,
+            ]);
+        }
+
+        return $this->success($conv, 'Conversation retrieved successfully.');
+    }
+
+    /**
      * Get message thread for a conversation.
      * GET /api/v1/social/inbox/conversations/{id}/messages
      */
@@ -191,9 +271,8 @@ class SocialInboxController extends BaseSocialController
                     );
                     $messageId = $metaResp['messages'][0]['id'] ?? null;
                 } catch (Throwable $we) {
-                    \Illuminate\Support\Facades\Log::warning("WhatsApp Cloud API send deferred: {$we->getMessage()}");
-                    $cloudApiError = $we->getMessage();
-                    $messageId = 'wa_out_' . uniqid();
+                    \Illuminate\Support\Facades\Log::error("WhatsApp Cloud API send failed: {$we->getMessage()}");
+                    return $this->error("WhatsApp send error: {$we->getMessage()}", 400);
                 }
             } else {
                 // Send reply via Meta Graph API (Messenger / Instagram Direct)

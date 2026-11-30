@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\Enterprise\EnterpriseTaskController;
 use App\Http\Controllers\Api\Enterprise\EnterpriseTeamController;
 use App\Http\Controllers\Api\Enterprise\EnterpriseUserController;
 use App\Http\Controllers\Api\Mobile\MobileBootstrapController;
+use App\Http\Controllers\Api\Mobile\MobileCallController;
 use App\Http\Controllers\Api\Mobile\MobileDeviceController;
 use App\Http\Controllers\Api\Realtor\BillingController as RealtorBillingController;
 use App\Http\Controllers\Api\Realtor\BillingNotificationController as RealtorBillingNotificationController;
@@ -167,6 +168,7 @@ Route::prefix('v1')->group(function () {
 
         // Inbox & Conversations
         Route::get('inbox/conversations', [SocialInboxController::class, 'conversations']);
+        Route::post('inbox/conversations/find-or-create', [SocialInboxController::class, 'findOrCreateConversation']);
         Route::get('inbox/conversations/{id}/messages', [SocialInboxController::class, 'messages']);
         Route::post('inbox/conversations/{id}/messages', [SocialInboxController::class, 'sendMessage']);
         Route::patch('inbox/conversations/{id}', [SocialInboxController::class, 'update']);
@@ -184,6 +186,14 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:120,1');
         Route::post('devices', [MobileDeviceController::class, 'store'])
             ->middleware('throttle:120,1');
+        Route::post('calls', [MobileCallController::class, 'appCall'])
+            ->middleware('throttle:120,1');
+        Route::post('calls/{call}/recording', [MobileCallController::class, 'uploadAppRecording'])
+            ->whereNumber('call')
+            ->middleware('throttle:60,1');
+        Route::get('calls/{call}', [MobileCallController::class, 'show'])
+            ->whereNumber('call');
+        Route::get('calls', [MobileCallController::class, 'index']);
     });
 
     Route::middleware('auth:sanctum')->prefix('checkout')->group(function () {

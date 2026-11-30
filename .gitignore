@@ -68,6 +68,12 @@ yarn-error.log*
 rumu-frontend-repo/
 plugin-staging/
 .backup_backend_git/
+.vite/
+**/.vite/
+check_*.php
+test_*.php
+inspect_*.php
+subscribe_*.php
 
 # IDE & Editor Settings
 .idea/

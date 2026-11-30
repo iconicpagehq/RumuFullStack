@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useSocialInbox } from '../hooks/useSocialInbox'
 import { ConversationList } from '../components/ConversationList'
 import { MessageThread } from '../components/MessageThread'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { socialService } from '../services/socialService'
 import { toast } from 'react-hot-toast'
 
 export default function SocialInbox() {
@@ -11,6 +12,9 @@ export default function SocialInbox() {
   const initialPlatform = searchParams.get('platform') || 'all'
   const [platformFilter, setPlatformFilter] = useState(initialPlatform)
   const [searchQuery, setSearchQuery] = useState('')
+  const targetPhone = searchParams.get('phone')
+  const targetLeadName = searchParams.get('name')
+  const createdRef = useRef(false)
 
   useEffect(() => {
     const param = searchParams.get('platform')
@@ -31,6 +35,7 @@ export default function SocialInbox() {
   const {
     conversations,
     isConversationsLoading,
+    refetchConversations,
     selectedConversationId,
     setSelectedConversationId,
     currentThread,
@@ -41,6 +46,65 @@ export default function SocialInbox() {
     isSending,
     updateConversation,
   } = useSocialInbox(initialFilters)
+
+  // Auto-select conversation matching phone from query parameters or default to first conversation
+  useEffect(() => {
+    if (!conversations || conversations.length === 0) return
+
+    if (targetPhone) {
+      const cleanTarget = String(targetPhone).replace(/\D/g, '')
+      const last10 = cleanTarget.slice(-10)
+      const matched = conversations.find((c) => {
+        const cPhone = String(c.participant_id || '').replace(/\D/g, '')
+        return cPhone.endsWith(last10) || last10.endsWith(cPhone)
+      })
+      if (matched) {
+        if (selectedConversationId !== matched.id) {
+          setSelectedConversationId(matched.id)
+        }
+        return
+      }
+      return
+    }
+
+    // Default to first conversation if none selected and no specific phone was targeted
+    if (!selectedConversationId && !targetPhone && conversations[0]) {
+      setSelectedConversationId(conversations[0].id)
+    }
+  }, [conversations, targetPhone, selectedConversationId, setSelectedConversationId])
+
+  // If a phone was specified but not found in conversations list, auto create/fetch it
+  useEffect(() => {
+    if (!targetPhone || isConversationsLoading || createdRef.current) return
+    const cleanTarget = String(targetPhone).replace(/\D/g, '')
+    const last10 = cleanTarget.slice(-10)
+    const exists = conversations?.some((c) => {
+      const cPhone = String(c.participant_id || '').replace(/\D/g, '')
+      return cPhone.endsWith(last10) || last10.endsWith(cPhone)
+    })
+
+    if (!exists) {
+      createdRef.current = true
+      socialService
+        .findOrCreateConversation({
+          platform: 'whatsapp',
+          phone: cleanTarget,
+          name: targetLeadName,
+        })
+        .then((res) => {
+          const convId = res?.data?.id || res?.id
+          if (convId) {
+            setSelectedConversationId(convId)
+            refetchConversations?.()
+          }
+        })
+        .catch(() => {
+          if (!selectedConversationId && conversations?.[0]) {
+            setSelectedConversationId(conversations[0].id)
+          }
+        })
+    }
+  }, [targetPhone, targetLeadName, conversations, isConversationsLoading, setSelectedConversationId, refetchConversations])
 
   const handleFilterChange = (platform) => {
     setPlatformFilter(platform)

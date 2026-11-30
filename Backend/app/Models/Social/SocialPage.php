@@ -33,10 +33,26 @@ class SocialPage extends Model
     ];
 
     protected $casts = [
-        'access_token' => 'encrypted',
         'is_active' => 'boolean',
         'last_synced_at' => 'datetime',
     ];
+
+    public function getAccessTokenAttribute($value)
+    {
+        if (blank($value)) {
+            return null;
+        }
+        try {
+            return decrypt($value);
+        } catch (\Throwable) {
+            return $value;
+        }
+    }
+
+    public function setAccessTokenAttribute($value)
+    {
+        $this->attributes['access_token'] = blank($value) ? null : encrypt($value);
+    }
 
     public function company()
     {

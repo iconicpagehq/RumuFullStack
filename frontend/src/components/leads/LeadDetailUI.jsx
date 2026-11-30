@@ -106,16 +106,22 @@ export const LeadStageRail = ({
   )
 }
 
-export const LeadActionTiles = ({ phone, onNote, onActivity, onCall }) => {
+export const LeadActionTiles = ({ phone, leadName, leadId, onNote, onActivity, onCall }) => {
   const navigate = useNavigate()
   const wa = whatsappNumber(phone)
 
   const handleWhatsApp = () => {
     const isRealtor = window.location.pathname.startsWith('/realtor')
-    const target = isRealtor
-      ? `/realtor/social/inbox?platform=whatsapp`
-      : `/enterprise/social/inbox?platform=whatsapp`
-    navigate(target)
+    const base = isRealtor
+      ? `/realtor/social/inbox`
+      : `/enterprise/social/inbox`
+    const params = new URLSearchParams({
+      platform: 'whatsapp',
+      phone: wa || phone || '',
+    })
+    if (leadName) params.set('name', leadName)
+    if (leadId) params.set('leadId', leadId)
+    navigate(`${base}?${params.toString()}`)
   }
 
   const handleCall = () => {

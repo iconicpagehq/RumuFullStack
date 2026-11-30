@@ -293,10 +293,11 @@ class CallService
             'duration_seconds' => max(0, min(14400, $duration)),
             'recording_status' => CallLog::RECORDING_NONE,
             'consent_announced' => true,
-            'consent_confirmed_at' => now(),
+            'consent_confirmed_at' => $this->parseDate($data['consent_confirmed_at'] ?? null) ?: now(),
             'client_call_id' => $clientCallId,
             'device_uuid' => $deviceUuid,
             'uploaded_at' => now(),
+            'matched_via' => $data['matched_via'] ?? $data['match_method'] ?? ($data['client_metadata']['match_method'] ?? null),
             'client_metadata' => $this->appMetadata($data),
         ];
 
@@ -514,15 +515,33 @@ class CallService
     private function appMetadata(array $data): array
     {
         $meta = is_array($data['client_metadata'] ?? null) ? $data['client_metadata'] : [];
+        $diag = is_array($data['diagnostics'] ?? null) ? $data['diagnostics'] : [];
+        $callLogMeta = is_array($data['call_log_metadata'] ?? null) ? $data['call_log_metadata'] : [];
+
+        $confidence = $meta['match_confidence'] ?? $data['match_confidence'] ?? null;
+        $matchMethod = $meta['match_method'] ?? $data['match_method'] ?? $data['matched_via'] ?? null;
 
         return array_filter([
-            'app_version' => $meta['app_version'] ?? null,
-            'device_model' => $meta['device_model'] ?? null,
-            'os_version' => $meta['os_version'] ?? null,
-            'recorder_source' => $meta['recorder_source'] ?? null,
-            'original_filename' => $meta['original_filename'] ?? null,
-            'match_confidence' => isset($meta['match_confidence']) ? (float) $meta['match_confidence'] : null,
+            'app_version' => $meta['app_version'] ?? $data['app_version'] ?? null,
+            'device_model' => $meta['device_model'] ?? $data['device_model'] ?? null,
+            'os_version' => $meta['os_version'] ?? $data['os_version'] ?? null,
+            'recorder_source' => $meta['recorder_source'] ?? $data['recorder_source'] ?? null,
+            'original_filename' => $meta['original_filename'] ?? $data['original_filename'] ?? null,
+            'match_confidence' => $confidence !== null ? (float) $confidence : null,
+            'match_method' => $matchMethod,
             'consent_copy_version' => config('calls.consent.copy_version'),
+            'call_log_row_id' => $data['call_log_row_id'] ?? $callLogMeta['row_id'] ?? $diag['call_log_row_id'] ?? null,
+            'call_log_timestamp' => $data['call_log_timestamp'] ?? $callLogMeta['timestamp'] ?? $diag['call_log_timestamp'] ?? null,
+            'call_log_duration' => $data['call_log_duration'] ?? $callLogMeta['duration'] ?? $diag['call_log_duration'] ?? null,
+            'phone_account_id' => $data['phone_account_id'] ?? $callLogMeta['phone_account_id'] ?? $diag['phone_account_id'] ?? null,
+            'phone_account_component' => $data['phone_account_component'] ?? $callLogMeta['phone_account_component'] ?? $diag['phone_account_component'] ?? null,
+            'work_sim_result' => $data['work_sim_result'] ?? $diag['work_sim_result'] ?? null,
+            'recorder_file_name' => $data['recorder_file_name'] ?? $diag['recorder_file_name'] ?? null,
+            'recorder_mime_type' => $data['recorder_mime_type'] ?? $diag['recorder_mime_type'] ?? null,
+            'recorder_duration' => $data['recorder_duration'] ?? $diag['recorder_duration'] ?? null,
+            'recorder_source_uri' => $data['recorder_source_uri'] ?? $diag['recorder_source_uri'] ?? null,
+            'call_log_metadata' => !empty($callLogMeta) ? $callLogMeta : null,
+            'diagnostics' => !empty($diag) ? $diag : null,
         ], fn ($value) => $value !== null && $value !== '');
     }
 
