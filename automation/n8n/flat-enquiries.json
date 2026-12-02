@@ -1,0 +1,61 @@
+{
+  "name": "Iconipages | WhatsApp flat enquiries",
+  "active": false,
+  "nodes": [
+    {
+      "id": "85decd43-d4aa-4573-b57e-c276e102ff81",
+      "name": "Every fifteen seconds",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9eeabc54-8d78-4676-9510-719338aa0813",
+      "name": "Process one Rumu event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rumu.example.invalid/api/automation/flat-enquiries/process",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every fifteen seconds": {
+      "main": [
+        [
+          {
+            "node": "Process one Rumu event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
