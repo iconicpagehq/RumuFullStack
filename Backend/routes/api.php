@@ -616,3 +616,6 @@ Route::prefix('v1')->group(function () {
         });
     });
 });
+
+
+Route::post('automation/flat-enquiries/process', \App\Http\Controllers\FlatEnquiryController::class);
