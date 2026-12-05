@@ -437,4 +437,43 @@ class WhatsAppModuleTest extends TestCase
             'http_status' => 400,
         ]);
     }
+
+    public function test_qualified_lead_welcome_and_current_flat_availability(): void
+    {
+        config(['flat_enquiries.token' => 'test-key', 'flat_enquiries.template' => 'flat_welcome']);
+        (new \App\Providers\FlatEnquiryProvider($this->app))->boot();
+        Http::preventStrayRequests();
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'mock-id']]])]);
+        $poll = fn () => $this->withToken('test-key')->postJson('/api/automation/flat-enquiries/process');
+
+        $lead = Lead::factory()->create([
+            'enterprise_id' => $this->companyA->id, 'status' => 'new',
+            'phone' => '9876500001', 'custom_fields' => ['whatsapp_opt_in' => true],
+        ]);
+        $lead->update(['status' => 'qualified']);
+        $poll()->assertOk()->assertJsonPath('state', 'accepted');
+        Http::assertSent(fn ($request) => $request['type'] === 'template'
+            && $request['template']['name'] === 'flat_welcome' && $request['to'] === '919876500001');
+        $poll()->assertOk()->assertJsonPath('state', 'idle');
+
+        $project = \App\Models\InventoryProject::create([
+            'enterprise_id' => $this->companyA->id, 'user_id' => $this->userA->id,
+            'name' => 'Demo Residency', 'city' => 'Pune', 'status' => 'active',
+        ]);
+        $floor = $project->towers()->create(['name' => 'A'])->floors()->create(['floor_number' => 1]);
+        $unit = $floor->units()->create(['unit_number' => '101', 'layout' => '3_bhk', 'availability_status' => 'available']);
+        $contact = WhatsAppContact::create(['company_id' => $this->companyA->id, 'wa_id' => '919876500001', 'phone_number' => '+919876500001']);
+        $conversation = WhatsAppConversation::create(['company_id' => $this->companyA->id,
+            'whatsapp_account_id' => $this->accountA->id, 'whatsapp_contact_id' => $contact->id]);
+
+        foreach (['available' => 'Unit 101', 'booked' => 'Currently no available'] as $status => $expected) {
+            $unit->update(['availability_status' => $status]);
+            $conversation->messages()->create(['company_id' => $this->companyA->id, 'direction' => 'incoming',
+                'type' => 'text', 'content' => 'Pune me 3 BHK available hai kya?', 'sender_id' => $contact->wa_id,
+                'recipient_id' => $this->accountA->phone_number_id, 'sent_at' => now()]);
+            $poll()->assertOk()->assertJsonPath('state', 'accepted');
+            Http::assertSent(fn ($request) => $request['type'] === 'text'
+                && $request['to'] === $contact->wa_id && str_contains($request['text']['body'], $expected));
+        }
+    }
 }
