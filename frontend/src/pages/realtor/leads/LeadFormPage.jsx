@@ -237,6 +237,11 @@ export const LeadFormPage = () => {
               />
             </FormField>
 
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...register('custom_fields.whatsapp_opt_in')} />
+              Customer agreed to receive WhatsApp flat enquiries at the mobile number above
+            </label>
+
             {/* Alternate Mobile Number (Optional) */}
             <FormField label="Alternate Mobile Number" htmlFor="lead-alt-phone" error={errors.alternate_phone?.message}>
               <Input

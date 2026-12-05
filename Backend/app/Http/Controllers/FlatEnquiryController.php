@@ -54,11 +54,12 @@ class FlatEnquiryController extends Controller
     private function welcome(int $id, WhatsAppService $wa): ?array
     {
         $lead = Lead::find($id);
-        if (!$lead || !$lead->enterprise_id || !in_array('qualified', [$lead->status, $lead->enterprise_stage], true)
+        $enterpriseId = $lead?->flatEnquiryEnterpriseId();
+        if (!$enterpriseId || !in_array('qualified', [$lead->status, $lead->enterprise_stage], true)
             || data_get($lead->custom_fields, 'whatsapp_opt_in') !== true) {
             return null;
         }
-        $account = WhatsAppAccount::where('company_id', $lead->enterprise_id)->where('is_default', true)->sole();
+        $account = WhatsAppAccount::where('company_id', $enterpriseId)->where('is_default', true)->sole();
         $phone = preg_replace('/[\s()-]/', '', (string) $lead->phone);
         if (preg_match('/^[6-9]\d{9}$/', $phone)) {
             $phone = '91'.$phone;

@@ -70,6 +70,11 @@ class Lead extends Model
     /**
      * Get the campaign this lead belongs to
      */
+    public function flatEnquiryEnterpriseId(): ?int
+    {
+        return $this->enterprise_id ?? $this->campaign?->enterprise_id;
+    }
+
     public function campaign()
     {
         return $this->belongsTo(Campaign::class);

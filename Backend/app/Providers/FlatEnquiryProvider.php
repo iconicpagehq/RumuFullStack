@@ -18,7 +18,7 @@ class FlatEnquiryProvider extends ServiceProvider
         Lead::saved(function (Lead $lead) {
             foreach (['status', 'enterprise_stage'] as $field) {
                 if (($lead->wasRecentlyCreated || $lead->wasChanged($field))
-                    && $lead->$field === 'qualified' && $lead->enterprise_id
+                    && $lead->$field === 'qualified' && $lead->flatEnquiryEnterpriseId()
                     && data_get($lead->custom_fields, 'whatsapp_opt_in') === true) {
                     $this->record('welcome', $lead->id);
                     return;
