@@ -57,19 +57,37 @@ class ConnectDemoWhatsApp extends Command
             $this->error('Number not found among the first 100 phone numbers returned for this WABA.');
             return self::FAILURE;
         }
-        $templates = $client->get("$url/message_templates", ['name' => $template, 'fields' => 'name,language,status,components']);
-        if (!$templates->successful()) {
-            $this->error('Meta template lookup failed. HTTP '.$templates->status().' / Meta code '.$templates->json('error.code'));
+        $options = [];
+        $rows = [];
+        $query = ['fields' => 'name,language,status,components,category', 'limit' => 100];
+        do {
+            $page = $client->get("$url/message_templates", $query);
+            if (!$page->successful()) {
+                $this->error('Meta template lookup failed. HTTP '.$page->status().' / Meta code '.$page->json('error.code'));
+                return self::FAILURE;
+            }
+            foreach ($page->json('data', []) as $item) {
+                $supported = $this->supportsComponents($item['components'] ?? []);
+                $rows[] = [$item['name'], $item['language'], $item['status'], $supported ? 'Static' : 'Needs parameters or special components'];
+                if ($item['status'] === 'APPROVED' && $supported) {
+                    $options[$item['name'].' ('.$item['language'].')'] = [$item['name'], $item['language']];
+                }
+            }
+            $after = $page->json('paging.cursors.after');
+            $more = $page->json('paging.next') && $after && $after !== ($query['after'] ?? null);
+            $query['after'] = $after;
+        } while ($more);
+        $this->table(['Template', 'Language', 'Status', 'Demo support'], $rows);
+        if (!$options) {
+            $this->error('No compatible approved template. Create a plain text welcome template without placeholders in WhatsApp Manager, then rerun after approval.');
             return self::FAILURE;
         }
-        $match = collect($templates->json('data'))->first(fn ($t) =>
-            $t['name'] === $template && $t['language'] === $language && $t['status'] === 'APPROVED');
-        if (!$match || str_contains(json_encode($match['components'] ?? []), '{{')) {
-            $this->error("Need approved $template ($language) without variable parameters for this demo.");
-            return self::FAILURE;
-        }
+        $labels = array_keys($options);
+        $default = array_search("$template ($language)", $labels, true);
+        $choice = $this->choice('Choose a welcome template suitable for the property enquiry', $labels, $default === false ? 0 : $default);
+        [$template, $language] = $options[$choice];
 
-        DB::transaction(function () use ($company, $phoneId, $wabaId, $version, $phone, $token) {
+        DB::transaction(function () use ($company, $phoneId, $wabaId, $version, $phone, $token, $template, $language) {
             Enterprise::whereKey($company->id)->lockForUpdate()->firstOrFail();
             $accounts = WhatsAppAccount::where('phone_number_id', $phoneId)->get();
             if ($accounts->count() > 1 || ($accounts->first() && (int) $accounts->first()->company_id !== (int) $company->id)
@@ -80,13 +98,33 @@ class ConnectDemoWhatsApp extends Command
             $account->fill([
                 'company_id' => $company->id, 'phone_number_id' => $phoneId, 'waba_id' => $wabaId,
                 'display_phone_number' => $phone['display_phone_number'], 'verified_name' => $phone['verified_name'] ?? null,
+                'settings' => array_merge($account->settings ?? [], ['flat_welcome' => ['name' => $template, 'language' => $language]]),
                 'access_token' => $token, 'api_version' => $version, 'is_default' => true, 'status' => 'connected',
             ])->save();
         });
         $this->info("Sender connected. Approved template: $template ($language). No message sent.");
-        if (!config('flat_enquiries.template')) {
-            $this->warn("Set FLAT_ENQUIRY_TEMPLATE=$template in Backend/.env and refresh config before delivery.");
-        }
         return self::SUCCESS;
+    }
+
+    private function supportsComponents(array $components): bool
+    {
+        if (!$components || str_contains(json_encode($components), '{{')) {
+            return false;
+        }
+        foreach ($components as $component) {
+            $type = $component['type'] ?? '';
+            if ($type === 'HEADER' && ($component['format'] ?? '') === 'TEXT') {
+                continue;
+            }
+            if ($type === 'BUTTONS' && collect($component['buttons'] ?? [])->every(
+                fn ($button) => in_array($button['type'] ?? '', ['QUICK_REPLY', 'URL', 'PHONE_NUMBER'], true)
+            )) {
+                continue;
+            }
+            if (!in_array($type, ['BODY', 'FOOTER'], true)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

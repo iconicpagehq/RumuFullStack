@@ -64,10 +64,12 @@ class FlatEnquiryController extends Controller
         if (preg_match('/^[6-9]\d{9}$/', $phone)) {
             $phone = '91'.$phone;
         }
-        if (!preg_match('/^\+?[1-9]\d{7,14}$/', $phone) || !config('flat_enquiries.template')) {
+        $template = data_get($account->settings, 'flat_welcome.name') ?? config('flat_enquiries.template');
+        $language = data_get($account->settings, 'flat_welcome.language') ?? config('flat_enquiries.language');
+        if (!preg_match('/^\+?[1-9]\d{7,14}$/', $phone) || !$template) {
             throw new RuntimeException('Check lead phone or welcome template.');
         }
-        return $wa->sendTemplateMessage($account, $phone, config('flat_enquiries.template'), config('flat_enquiries.language'));
+        return $wa->sendTemplateMessage($account, $phone, $template, $language);
     }
 
     private function answer(int $id, WhatsAppService $wa): ?array
