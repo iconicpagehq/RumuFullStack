@@ -59,12 +59,6 @@ class WhatsAppWebhookService
             }
         }
 
-        // If in local/dev environment and signature failed, log and allow for testing
-        if (app()->environment('local', 'testing') || config('app.debug')) {
-            Log::info('WhatsApp webhook: Signature mismatch in development, allowing for testing.');
-            return true;
-        }
-
         return false;
     }
 
