@@ -86,7 +86,7 @@ export const LeadFormPage = () => {
         company: lead.company || '',
         status: lead.status || 'new',
         note: '',
-        custom_fields: lead.custom_fields || {},
+        custom_fields: { ...lead.custom_fields, whatsapp_opt_in: lead.custom_fields?.whatsapp_opt_in === true },
       })
     } else if (!isEdit) {
       if (currentUser?.id) {
