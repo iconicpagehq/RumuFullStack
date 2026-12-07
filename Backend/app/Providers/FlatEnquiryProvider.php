@@ -27,7 +27,7 @@ class FlatEnquiryProvider extends ServiceProvider
         });
 
         WhatsAppMessage::created(function (WhatsAppMessage $message) {
-            if ($message->direction === 'incoming' && $message->type === 'text' && $message->company_id) {
+            if ($message->direction === 'incoming' && in_array($message->type, ['text', 'button', 'interactive'], true) && $message->company_id) {
                 $this->record('question', $message->id);
             }
         });

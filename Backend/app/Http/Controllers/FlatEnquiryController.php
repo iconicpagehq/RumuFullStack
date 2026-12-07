@@ -80,17 +80,24 @@ class FlatEnquiryController extends Controller
             return null;
         }
         $text = trim((string) $msg->content);
-        if (!preg_match('/\b(bhk|flats?|apartments?|studio|availability|available)\b/i', $text)) {
-            return null;
+        if (in_array(mb_strtolower($text), ['yes', 'haan', 'haan, dikhao', 'show flats'], true)) {
+            return $wa->sendTextMessage($account, $msg->sender_id, 'Which city and flat type would you like? For example: Pune 3 BHK.');
         }
         $cities = InventoryProject::forEnterprise($account->company_id)->active()->whereNotNull('city')->distinct()->pluck('city');
-        $matches = $cities->filter(fn ($city) => trim($city) !== ''
-            && preg_match('/(?<![\pL\d])'.preg_quote(trim($city), '/').'(?![\pL\d])/iu', $text));
-        $layout = null;
-        if (preg_match('/(?<![\d.])([1-4]\+?)\s*[-_ ]?\s*bhk\b/i', $text, $m)) {
-            $layout = $m[1].'_bhk';
-        } elseif (preg_match('/\bstudio\b/i', $text)) {
-            $layout = 'studio';
+        [$matches, $layout] = $this->parseCriteria($cities, $text);
+        if (!$matches->count() && !$layout && !preg_match('/\b(bhk|flats?|apartments?|availability|available)\b/i', $text)) {
+            return null;
+        }
+        if (($matches->isEmpty() && $layout && preg_match('/^\s*(?:[1-4]\+?\s*[-_ ]?bhk|studio)\s*[?.!]?$/i', $text))
+            || ($matches->count() === 1 && !$layout && strcasecmp(trim($text, " ?.\t\n\r"), $matches->first()) === 0)) {
+            $previous = $msg->conversation->messages()->where('direction', 'incoming')
+                ->where('id', '<', $msg->id)->where('sent_at', '>=', $msg->sent_at->copy()->subDay())
+                ->latest('id')->value('content');
+            [$priorCities, $priorLayout] = $this->parseCriteria($cities, (string) $previous);
+            if ($matches->isEmpty() && $priorCities->count() === 1) {
+                $matches = $priorCities;
+            }
+            $layout ??= $priorLayout;
         }
         $reply = 'Please send the city and flat type together, for example “Pune 3 BHK”.';
         if ($matches->count() === 1 && in_array($layout, InventoryUnit::LAYOUTS, true)) {
@@ -109,5 +116,17 @@ class FlatEnquiryController extends Controller
                 .$cities->filter()->take(12)->implode(', ');
         }
         return $wa->sendTextMessage($account, $msg->sender_id, $reply);
+    }
+    private function parseCriteria(\Illuminate\Support\Collection $cities, string $text): array
+    {
+        $matches = $cities->filter(fn ($city) => trim($city) !== ''
+            && preg_match('/(?<![\pL\d])'.preg_quote(trim($city), '/').'(?![\pL\d])/iu', $text));
+        $layout = null;
+        if (preg_match('/(?<![\d.])([1-4]\+?)\s*[-_ ]?\s*bhk\b/i', $text, $m)) {
+            $layout = $m[1].'_bhk';
+        } elseif (preg_match('/\bstudio\b/i', $text)) {
+            $layout = 'studio';
+        }
+        return [$matches, $layout];
     }
 }
