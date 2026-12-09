@@ -47,7 +47,13 @@ class FlatEnquiryController extends Controller
         } catch (Throwable $error) {
             $record->update(['state' => 'review', 'updated_at' => now()]);
             report($error);
-            abort(502, 'Check WhatsApp logs for event '.$event->id);
+            $reason = 'send_failed';
+            if ($error instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                $reason = 'missing_sender';
+            } elseif (preg_match('/Meta WhatsApp API Error \[(\d+)\]/', $error->getMessage(), $matches)) {
+                $reason = 'meta_'.$matches[1];
+            }
+            return response()->json(['event' => $event->id, 'state' => 'review', 'reason' => $reason], 502);
         }
     }
 

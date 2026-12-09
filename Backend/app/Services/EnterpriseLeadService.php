@@ -554,6 +554,11 @@ class EnterpriseLeadService
             }
 
             if ($stage === 'qualified') {
+                if (array_key_exists('whatsapp_opt_in', $data)) {
+                    $updates['custom_fields'] = array_merge($lead->custom_fields ?? [], [
+                        'whatsapp_opt_in' => (bool) $data['whatsapp_opt_in'],
+                    ]);
+                }
                 $updates['budget_min'] = $data['budget_min'] ?? $lead->budget_min;
                 $updates['budget_max'] = $data['budget_max'] ?? $lead->budget_max;
                 $updates['preferred_location'] = $data['preferred_location'] ?? $lead->preferred_location;

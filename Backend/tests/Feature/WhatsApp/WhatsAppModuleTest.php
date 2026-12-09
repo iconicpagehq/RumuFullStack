@@ -438,6 +438,34 @@ class WhatsAppModuleTest extends TestCase
         ]);
     }
 
+    public function test_realtor_route_requires_current_owner_and_explicit_consent(): void
+    {
+        $campaign = \App\Models\Campaign::factory()->create([
+            'user_id' => $this->userA->id, 'enterprise_id' => null,
+        ]);
+        $lead = Lead::factory()->create([
+            'campaign_id' => $campaign->id, 'enterprise_id' => null,
+            'status' => 'new', 'custom_fields' => [],
+        ]);
+        $key = $campaign->user_id.':'.$campaign->id;
+        config(['flat_enquiries.token' => 'test-key', 'flat_enquiries.realtor_routes' => []]);
+        (new \App\Providers\FlatEnquiryProvider($this->app))->boot();
+        $this->assertNull($lead->flatEnquiryEnterpriseId());
+        config(['flat_enquiries.realtor_routes' => [$key => $this->companyA->id]]);
+        $lead->update(['status' => 'qualified']);
+        $event = ['kind' => 'welcome', 'source_id' => $lead->id];
+        $this->assertDatabaseMissing('flat_enquiry_events', $event);
+        $lead->update(['custom_fields' => ['whatsapp_opt_in' => true]]);
+        $this->assertDatabaseHas('flat_enquiry_events', $event);
+        $this->assertNull($lead->fresh()->enterprise_id);
+        $campaign->update(['user_id' => $this->userB->id]);
+        $this->assertNull($lead->fresh()->flatEnquiryEnterpriseId());
+        Http::fake();
+        $this->withToken('test-key')->postJson('/api/automation/flat-enquiries/process')
+            ->assertJsonPath('state', 'skipped');
+        Http::assertNothingSent();
+    }
+
     public function test_qualified_lead_welcome_and_current_flat_availability(): void
     {
         config(['flat_enquiries.token' => 'test-key', 'flat_enquiries.template' => 'flat_welcome']);
