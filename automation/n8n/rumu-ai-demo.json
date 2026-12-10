@@ -143,6 +143,17 @@
         0
       ],
       "id": "54c232cb-1234-4abc-8888-000000000009"
+    },
+    {
+      "name": "Budget calculator",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        920,
+        240
+      ],
+      "id": "54c232cb-1234-4abc-8888-000000000010"
     }
   ],
   "connections": {
@@ -229,6 +240,17 @@
           {
             "node": "Flat enquiry AI Agent",
             "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "Flat enquiry AI Agent",
+            "type": "ai_tool",
             "index": 0
           }
         ]
