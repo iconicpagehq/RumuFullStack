@@ -1,5 +1,5 @@
 {
-  "name": "Rumu | WhatsApp AI inventory demo",
+  "name": "Rumu | Gemini WhatsApp inventory",
   "nodes": [
     {
       "name": "Incoming WhatsApp",
@@ -64,15 +64,11 @@
       "id": "54c232cb-1234-4abc-8888-000000000004"
     },
     {
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "list",
-          "value": "gpt-4o-mini"
-        },
+        "modelName": "models/gemini-2.5-flash",
         "options": {
           "temperature": 0
         }
@@ -97,14 +93,24 @@
       "id": "54c232cb-1234-4abc-8888-000000000006"
     },
     {
-      "name": "Read available inventory",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
+      "name": "Rumu inventory via HTTPS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "parameters": {
-        "operation": "executeQuery",
-        "query": "=SELECT COUNT(*) AS matches, MIN(price) AS lowest, MIN(project) AS example FROM rumu_demo_available WHERE LOWER(city)=LOWER('{{ $json.city }}') AND layout='{{ $json.layout }}' AND ({{ $json.budget }}=0 OR price BETWEEN 1 AND {{ $json.budget }}) AND {{ $json.ok ? 1 : 0 }}=1",
+        "method": "POST",
+        "url": "https://fictional-pancake-p7qjrr6v5qj7fr797-8000.app.github.dev/api/automation/flat-enquiries/inventory",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({city:$json.city,layout:$json.layout,budget:$json.budget}) }}",
         "options": {
-          "queryBatching": "independently"
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
         }
       },
       "position": [
@@ -205,18 +211,7 @@
       "main": [
         [
           {
-            "node": "Read available inventory",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read available inventory": {
-      "main": [
-        [
-          {
-            "node": "Reply from verified rows",
+            "node": "Rumu inventory via HTTPS",
             "type": "main",
             "index": 0
           }
@@ -234,7 +229,18 @@
         ]
       ]
     },
-    "OpenAI Chat Model": {
+    "Budget calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "Flat enquiry AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
       "ai_languageModel": [
         [
           {
@@ -245,12 +251,12 @@
         ]
       ]
     },
-    "Budget calculator": {
-      "ai_tool": [
+    "Rumu inventory via HTTPS": {
+      "main": [
         [
           {
-            "node": "Flat enquiry AI Agent",
-            "type": "ai_tool",
+            "node": "Reply from verified rows",
+            "type": "main",
             "index": 0
           }
         ]
