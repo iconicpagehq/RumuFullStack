@@ -15,6 +15,11 @@ class FlatEnquiryProvider extends ServiceProvider
             return;
         }
 
+        if ($this->app->environment('local') && !$this->app->routesAreCached()) {
+            \Illuminate\Support\Facades\Route::middleware('api')->prefix('api')
+                ->group(base_path('routes/rumu-demo-eligibility.php'));
+        }
+
         Lead::saved(function (Lead $lead) {
             $optedInNow = $lead->wasChanged('custom_fields')
                 && data_get($lead->getOriginal('custom_fields'), 'whatsapp_opt_in') !== true
