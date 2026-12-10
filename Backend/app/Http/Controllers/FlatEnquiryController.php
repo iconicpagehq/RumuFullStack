@@ -88,7 +88,8 @@ class FlatEnquiryController extends Controller
             return null;
         }
         $text = trim((string) $msg->content);
-        if (in_array(mb_strtolower($text), ['yes', 'haan', 'haan, dikhao', 'show flats'], true)) {
+        if (preg_match('/^(?:hi+|hello+|hey+|namaste|नमस्ते)[.!?]*$/iu', $text)
+            || in_array(mb_strtolower($text), ['yes', 'haan', 'haan, dikhao', 'show flats'], true)) {
             return $wa->sendTextMessage($account, $msg->sender_id, 'Which city and flat type would you like? For example: Pune 3 BHK.');
         }
         $cities = InventoryProject::forEnterprise($account->company_id)->active()->whereNotNull('city')->distinct()->pluck('city');
