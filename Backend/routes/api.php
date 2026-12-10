@@ -619,3 +619,34 @@ Route::prefix('v1')->group(function () {
 
 
 Route::post('automation/flat-enquiries/process', \App\Http\Controllers\FlatEnquiryController::class);
+
+Route::post('automation/flat-enquiries/inventory', function (\Illuminate\Http\Request $request) {
+    abort_unless(app()->environment('local'), 404);
+    $token = config('flat_enquiries.token');
+    abort_unless($token && hash_equals($token, (string) $request->bearerToken()), 403);
+    $input = $request->validate([
+        'city' => ['nullable','string','max:50'],
+        'layout' => ['nullable','in:studio,1_bhk,2_bhk,3_bhk,4_bhk,4+_bhk'],
+        'budget' => ['required','integer','min:0','max:1000000000000'],
+    ]);
+    if (empty($input['city']) || empty($input['layout'])) {
+        return response()->json(['matches' => 0]);
+    }
+    $account = \App\Models\WhatsApp\WhatsAppAccount::where('phone_number_id', '763294643524050')
+        ->where('company_id', 1)->where('is_default', true)->where('status', 'connected')->firstOrFail();
+    $query = \Illuminate\Support\Facades\DB::table('inventory_units as u')
+        ->join('inventory_floors as f','f.id','=','u.inventory_floor_id')
+        ->join('inventory_towers as t','t.id','=','f.inventory_tower_id')
+        ->join('inventory_projects as p','p.id','=','t.inventory_project_id')
+        ->where('p.enterprise_id', $account->company_id)->where('p.status','active')
+        ->whereNull('p.deleted_at')->whereNull('u.deleted_at')
+        ->where('u.availability_status','available')->where('u.layout',$input['layout'])
+        ->whereRaw('LOWER(p.city) = LOWER(?)', [trim($input['city'])]);
+    if ($input['budget'] > 0) {
+        $query->whereBetween('u.base_price',[1,$input['budget']]);
+    }
+    $result = $query->selectRaw('COUNT(*) OVER() AS matches, p.name AS example, u.base_price AS lowest')
+        ->orderByRaw('CASE WHEN u.base_price > 0 THEN 0 ELSE 1 END')->orderBy('u.base_price')->orderBy('u.id')->first();
+    return response()->json($result ?: ['matches' => 0]);
+})->middleware('throttle:60,1');
+
