@@ -67,9 +67,25 @@ class Lead extends Model
         'won_at' => 'datetime',
     ];
 
-    /**
-     * Get the campaign this lead belongs to
-     */
+    public function flatEnquiryEnterpriseId(): ?int
+    {
+        if ($this->enterprise_id !== null) {
+            return (int) $this->enterprise_id;
+        }
+
+        $campaign = $this->campaign;
+        if (!$campaign || $campaign->enterprise_id !== null) {
+            return $campaign?->enterprise_id;
+        }
+
+        // Bind the mapping to the owner as well, so a transferred campaign loses access.
+        $key = $campaign->user_id . ':' . $campaign->id;
+        $routes = config('flat_enquiries.realtor_routes', []);
+        $sender = is_array($routes) ? ($routes[$key] ?? null) : null;
+
+        return is_int($sender) && $sender > 0 ? $sender : null;
+    }
+
     public function campaign()
     {
         return $this->belongsTo(Campaign::class);

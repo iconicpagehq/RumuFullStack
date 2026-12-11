@@ -257,6 +257,7 @@ class EnterpriseLeadController extends EnterpriseApiController
         $this->ensureLeadAccess($request, $lead);
 
         $validated = $request->validate([
+            'whatsapp_opt_in' => 'sometimes|boolean',
             'stage' => 'required|in:' . implode(',', Lead::ENTERPRISE_STAGES) . ',converted,follow_up',
             'note' => 'nullable|string|max:5000',
             'deal_value' => 'nullable|numeric|min:0',

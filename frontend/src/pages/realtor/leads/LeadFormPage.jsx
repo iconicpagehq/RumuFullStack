@@ -86,7 +86,7 @@ export const LeadFormPage = () => {
         company: lead.company || '',
         status: lead.status || 'new',
         note: '',
-        custom_fields: lead.custom_fields || {},
+        custom_fields: { ...lead.custom_fields, whatsapp_opt_in: lead.custom_fields?.whatsapp_opt_in === true },
       })
     } else if (!isEdit) {
       if (currentUser?.id) {
@@ -236,6 +236,11 @@ export const LeadFormPage = () => {
                 {...register('phone')}
               />
             </FormField>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...register('custom_fields.whatsapp_opt_in')} />
+              Customer agreed to receive WhatsApp flat enquiries at the mobile number above
+            </label>
 
             {/* Alternate Mobile Number (Optional) */}
             <FormField label="Alternate Mobile Number" htmlFor="lead-alt-phone" error={errors.alternate_phone?.message}>

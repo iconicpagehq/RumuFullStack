@@ -38,6 +38,7 @@ export const StageUpdateModal = ({ open, onClose, lead, initialStage = '' }) => 
     reset({
       stage: allowed.includes(initialStage) ? initialStage : allowed[0] || '',
       note: '',
+      whatsapp_opt_in: lead?.custom_fields?.whatsapp_opt_in === true,
       deal_value: '',
       lost_reason: '',
       next_follow_up_at: toDateTimeInput(lead?.next_follow_up_at),
@@ -56,6 +57,7 @@ export const StageUpdateModal = ({ open, onClose, lead, initialStage = '' }) => 
     mutationFn: (values) =>
       enterpriseApi.leads.updateStage(lead.id, {
         stage: values.stage,
+        ...(values.stage === 'qualified' && { whatsapp_opt_in: values.whatsapp_opt_in === true }),
         note: values.note?.trim() || null,
         deal_value: values.deal_value === '' ? null : Number(values.deal_value),
         lost_reason: values.lost_reason?.trim() || null,
@@ -86,7 +88,7 @@ export const StageUpdateModal = ({ open, onClose, lead, initialStage = '' }) => 
           'budget_max',
         ])
       ) {
-        setGeneralError(getErrorMessage(error, 'Could not update the pipeline stage.'))
+        setGeneralError(error.response?.data?.errors?.qualification?.[0] || getErrorMessage(error, 'Could not update the pipeline stage.'))
       }
     },
   })
@@ -153,6 +155,13 @@ export const StageUpdateModal = ({ open, onClose, lead, initialStage = '' }) => 
 
           {stage === 'qualified' && (
             <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" {...register('whatsapp_opt_in')} />
+                The lead agreed to receive WhatsApp messages about this enquiry.
+              </label>
+              <p className="text-sm text-slate-600 sm:col-span-2">
+                Add a budget, location, configuration or follow-up date to qualify this lead.
+              </p>
               <FormField label="Budget from (₹)" htmlFor="stage-budget-min">
                 <Input id="stage-budget-min" type="number" min="0" {...register('budget_min')} />
               </FormField>

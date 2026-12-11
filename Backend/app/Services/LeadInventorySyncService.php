@@ -74,6 +74,7 @@ class LeadInventorySyncService
             'status' => 'required|in:new,contacted,qualified,proposal,negotiation,won,lost,converted,follow_up',
             'note' => 'nullable|string',
             'custom_fields' => 'nullable|array',
+            'custom_fields.whatsapp_opt_in' => 'sometimes|boolean',
             'custom_fields.alternate_phone' => 'nullable|string|max:25',
             'custom_fields.whatsapp_number' => 'nullable|string|max:25',
             'custom_fields.lead_date' => 'nullable|date',

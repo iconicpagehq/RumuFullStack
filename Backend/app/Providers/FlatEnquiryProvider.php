@@ -15,10 +15,19 @@ class FlatEnquiryProvider extends ServiceProvider
             return;
         }
 
+        if ($this->app->environment('local') && !$this->app->routesAreCached()) {
+            \Illuminate\Support\Facades\Route::middleware('api')->prefix('api')
+                ->group(base_path('routes/rumu-demo-eligibility.php'));
+        }
+
         Lead::saved(function (Lead $lead) {
+            $optedInNow = $lead->wasChanged('custom_fields')
+                && data_get($lead->getOriginal('custom_fields'), 'whatsapp_opt_in') !== true
+                && data_get($lead->custom_fields, 'whatsapp_opt_in') === true;
+
             foreach (['status', 'enterprise_stage'] as $field) {
-                if (($lead->wasRecentlyCreated || $lead->wasChanged($field))
-                    && $lead->$field === 'qualified' && $lead->enterprise_id
+                if (($lead->wasRecentlyCreated || $lead->wasChanged($field) || $optedInNow)
+                    && $lead->$field === 'qualified' && $lead->flatEnquiryEnterpriseId()
                     && data_get($lead->custom_fields, 'whatsapp_opt_in') === true) {
                     $this->record('welcome', $lead->id);
                     return;
@@ -27,7 +36,7 @@ class FlatEnquiryProvider extends ServiceProvider
         });
 
         WhatsAppMessage::created(function (WhatsAppMessage $message) {
-            if ($message->direction === 'incoming' && $message->type === 'text' && $message->company_id) {
+            if ($message->direction === 'incoming' && in_array($message->type, ['text', 'button', 'interactive'], true) && $message->company_id) {
                 $this->record('question', $message->id);
             }
         });

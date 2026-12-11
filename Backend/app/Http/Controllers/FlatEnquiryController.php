@@ -47,26 +47,35 @@ class FlatEnquiryController extends Controller
         } catch (Throwable $error) {
             $record->update(['state' => 'review', 'updated_at' => now()]);
             report($error);
-            abort(502, 'Check WhatsApp logs for event '.$event->id);
+            $reason = 'send_failed';
+            if ($error instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                $reason = 'missing_sender';
+            } elseif (preg_match('/Meta WhatsApp API Error \[(\d+)\]/', $error->getMessage(), $matches)) {
+                $reason = 'meta_'.$matches[1];
+            }
+            return response()->json(['event' => $event->id, 'state' => 'review', 'reason' => $reason], 502);
         }
     }
 
     private function welcome(int $id, WhatsAppService $wa): ?array
     {
         $lead = Lead::find($id);
-        if (!$lead || !$lead->enterprise_id || !in_array('qualified', [$lead->status, $lead->enterprise_stage], true)
+        $enterpriseId = $lead?->flatEnquiryEnterpriseId();
+        if (!$enterpriseId || !in_array('qualified', [$lead->status, $lead->enterprise_stage], true)
             || data_get($lead->custom_fields, 'whatsapp_opt_in') !== true) {
             return null;
         }
-        $account = WhatsAppAccount::where('company_id', $lead->enterprise_id)->where('is_default', true)->sole();
+        $account = WhatsAppAccount::where('company_id', $enterpriseId)->where('is_default', true)->sole();
         $phone = preg_replace('/[\s()-]/', '', (string) $lead->phone);
         if (preg_match('/^[6-9]\d{9}$/', $phone)) {
             $phone = '91'.$phone;
         }
-        if (!preg_match('/^\+?[1-9]\d{7,14}$/', $phone) || !config('flat_enquiries.template')) {
+        $template = data_get($account->settings, 'flat_welcome.name') ?? config('flat_enquiries.template');
+        $language = data_get($account->settings, 'flat_welcome.language') ?? config('flat_enquiries.language');
+        if (!preg_match('/^\+?[1-9]\d{7,14}$/', $phone) || !$template) {
             throw new RuntimeException('Check lead phone or welcome template.');
         }
-        return $wa->sendTemplateMessage($account, $phone, config('flat_enquiries.template'), config('flat_enquiries.language'));
+        return $wa->sendTemplateMessage($account, $phone, $template, $language);
     }
 
     private function answer(int $id, WhatsAppService $wa): ?array
@@ -79,17 +88,25 @@ class FlatEnquiryController extends Controller
             return null;
         }
         $text = trim((string) $msg->content);
-        if (!preg_match('/\b(bhk|flats?|apartments?|studio|availability|available)\b/i', $text)) {
-            return null;
+        if (preg_match('/^(?:hi+|hello+|hey+|namaste|नमस्ते)[.!?]*$/iu', $text)
+            || in_array(mb_strtolower($text), ['yes', 'haan', 'haan, dikhao', 'show flats'], true)) {
+            return $wa->sendTextMessage($account, $msg->sender_id, 'Which city and flat type would you like? For example: Pune 3 BHK.');
         }
         $cities = InventoryProject::forEnterprise($account->company_id)->active()->whereNotNull('city')->distinct()->pluck('city');
-        $matches = $cities->filter(fn ($city) => trim($city) !== ''
-            && preg_match('/(?<![\pL\d])'.preg_quote(trim($city), '/').'(?![\pL\d])/iu', $text));
-        $layout = null;
-        if (preg_match('/(?<![\d.])([1-4]\+?)\s*[-_ ]?\s*bhk\b/i', $text, $m)) {
-            $layout = $m[1].'_bhk';
-        } elseif (preg_match('/\bstudio\b/i', $text)) {
-            $layout = 'studio';
+        [$matches, $layout] = $this->parseCriteria($cities, $text);
+        if (!$matches->count() && !$layout && !preg_match('/\b(bhk|flats?|apartments?|availability|available)\b/i', $text)) {
+            return null;
+        }
+        if (($matches->isEmpty() && $layout && preg_match('/^\s*(?:[1-4]\+?\s*[-_ ]?bhk|studio)\s*[?.!]?$/i', $text))
+            || ($matches->count() === 1 && !$layout && strcasecmp(trim($text, " ?.\t\n\r"), $matches->first()) === 0)) {
+            $previous = $msg->conversation->messages()->where('direction', 'incoming')
+                ->where('id', '<', $msg->id)->where('sent_at', '>=', $msg->sent_at->copy()->subDay())
+                ->latest('id')->value('content');
+            [$priorCities, $priorLayout] = $this->parseCriteria($cities, (string) $previous);
+            if ($matches->isEmpty() && $priorCities->count() === 1) {
+                $matches = $priorCities;
+            }
+            $layout ??= $priorLayout;
         }
         $reply = 'Please send the city and flat type together, for example “Pune 3 BHK”.';
         if ($matches->count() === 1 && in_array($layout, InventoryUnit::LAYOUTS, true)) {
@@ -108,5 +125,17 @@ class FlatEnquiryController extends Controller
                 .$cities->filter()->take(12)->implode(', ');
         }
         return $wa->sendTextMessage($account, $msg->sender_id, $reply);
+    }
+    private function parseCriteria(\Illuminate\Support\Collection $cities, string $text): array
+    {
+        $matches = $cities->filter(fn ($city) => trim($city) !== ''
+            && preg_match('/(?<![\pL\d])'.preg_quote(trim($city), '/').'(?![\pL\d])/iu', $text));
+        $layout = null;
+        if (preg_match('/(?<![\d.])([1-4]\+?)\s*[-_ ]?\s*bhk\b/i', $text, $m)) {
+            $layout = $m[1].'_bhk';
+        } elseif (preg_match('/\bstudio\b/i', $text)) {
+            $layout = 'studio';
+        }
+        return [$matches, $layout];
     }
 }
