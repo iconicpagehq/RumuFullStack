@@ -45,7 +45,7 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_DATABASE=your_database
 DB_USERNAME=root
-DB_PASSWORD=
+DB_PASSWORD=rumu@007
 ```
 
 > Use `http://127.0.0.1:8000` (not `localhost`) for OAuth redirect URLs to match Meta/Google settings.

@@ -8,6 +8,8 @@ use App\Models\Campaign;
 use App\Models\Lead;
 use App\Services\InventoryAvailabilityService;
 use App\Services\LeadInventorySyncService;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
 
 class LeadController extends ApiController
@@ -314,6 +316,24 @@ class LeadController extends ApiController
             'enterprise_stage' => $inputStatus,
             'won_at' => $status === 'won' ? ($lead->won_at ?? now()) : null,
         ]);
+
+        if ($inputStatus === 'qualified') {
+            try {
+                Http::timeout(5)
+                    ->withHeaders(['iconicpages' => config('services.n8n.webhook_secret')])
+                    ->post(config('services.n8n.qualified_webhook_url'), [
+                        'lead_id' => $lead->id,
+                        'name' => $lead->name,
+                        'phone' => preg_replace('/\D+/', '', (string) $lead->phone),
+                    ])
+                    ->throw();
+            } catch (\Throwable $exception) {
+                Log::warning('Failed to send qualified lead webhook.', [
+                    'lead_id' => $lead->id,
+                    'exception' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         $this->availabilityService->syncFromLeadStatus($lead->fresh(), $request->user());
         

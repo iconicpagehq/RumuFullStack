@@ -68,4 +68,9 @@ return [
         'app_secret' => env('WHATSAPP_APP_SECRET'),
     ],
 
+    'n8n' => [
+        'qualified_webhook_url' => env('N8N_QUALIFIED_WEBHOOK_URL'),
+        'webhook_secret' => env('N8N_WEBHOOK_SECRET'),
+    ],
+
 ];

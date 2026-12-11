@@ -619,6 +619,8 @@ Route::prefix('v1')->group(function () {
 
 
 Route::post('automation/flat-enquiries/process', \App\Http\Controllers\FlatEnquiryController::class);
+Route::post('automation/inventory/search', [\App\Http\Controllers\WhatsAppInventoryController::class, 'search']);
+Route::post('automation/whatsapp-enquiries/save', [\App\Http\Controllers\WhatsAppInventoryController::class, 'saveEnquiry']);
 
 Route::post('automation/flat-enquiries/inventory', function (\Illuminate\Http\Request $request) {
     abort_unless(app()->environment('local'), 404);

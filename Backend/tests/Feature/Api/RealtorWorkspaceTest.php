@@ -10,6 +10,8 @@ use App\Models\RealtorSiteVisit;
 use App\Models\RealtorTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsEnterpriseWorkspace;
 use Tests\TestCase;
@@ -98,6 +100,52 @@ class RealtorWorkspaceTest extends TestCase
             ->assertJsonPath('data.0.id', $ownLead->id);
 
         $this->assertNotSame($enterpriseLead->id, $ownLead->id);
+    }
+
+    public function test_qualifying_a_lead_sends_the_n8n_webhook_with_normalized_phone(): void
+    {
+        $realtor = $this->makeRealtor();
+        $lead = $this->makeOwnedLead($realtor, [
+            'name' => 'Qualified Lead',
+            'phone' => '+1 (415) 555-2671',
+        ]);
+        $webhookUrl = 'https://example.test/qualified';
+
+        config([
+            'services.n8n.qualified_webhook_url' => $webhookUrl,
+            'services.n8n.webhook_secret' => 'test-secret',
+        ]);
+        Http::fake();
+        Sanctum::actingAs($realtor);
+
+        $this->patchJson("/api/v1/realtor/leads/{$lead->id}/status", [
+            'status' => 'qualified',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'qualified');
+
+        Http::assertSent(fn ($request) => $request->url() === $webhookUrl
+            && $request->hasHeader('iconicpages', 'test-secret')
+            && $request['lead_id'] === $lead->id
+            && $request['name'] === 'Qualified Lead'
+            && $request['phone'] === '14155552671');
+    }
+
+    public function test_n8n_webhook_failure_does_not_prevent_qualifying_a_lead(): void
+    {
+        $realtor = $this->makeRealtor();
+        $lead = $this->makeOwnedLead($realtor);
+        $webhookUrl = 'https://example.test/qualified';
+
+        config(['services.n8n.qualified_webhook_url' => $webhookUrl]);
+        Http::fake([$webhookUrl => Http::response([], 500)]);
+        Log::shouldReceive('warning')->once();
+        Sanctum::actingAs($realtor);
+
+        $this->patchJson("/api/v1/realtor/leads/{$lead->id}/status", [
+            'status' => 'qualified',
+        ])->assertOk();
+
+        $this->assertSame('qualified', $lead->fresh()->status);
     }
 
     public function test_realtor_csv_export_is_scoped_and_formula_safe(): void
