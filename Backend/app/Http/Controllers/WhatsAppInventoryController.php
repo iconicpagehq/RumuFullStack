@@ -13,9 +13,9 @@ class WhatsAppInventoryController extends Controller
         $this->authorizeAutomationRequest($request);
 
         $input = $request->validate([
-            'city' => ['required', 'string', 'max:255'],
-            'layout' => ['required', 'string', 'in:'.implode(',', InventoryUnit::LAYOUTS)],
-            'budget' => ['required', 'integer', 'min:0'],
+            'city' => ['nullable', 'string', 'max:255'],
+            'layout' => ['nullable', 'string', 'in:'.implode(',', InventoryUnit::LAYOUTS)],
+            'budget' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
         ]);
 
         $query = DB::table('inventory_units as u')
@@ -23,23 +23,51 @@ class WhatsAppInventoryController extends Controller
             ->join('inventory_towers as t', 't.id', '=', 'f.inventory_tower_id')
             ->join('inventory_projects as p', 'p.id', '=', 't.inventory_project_id')
             ->where('u.availability_status', InventoryUnit::STATUS_AVAILABLE)
-            ->where('u.layout', $input['layout'])
             ->where('p.status', 'active')
             ->whereNull('u.deleted_at')
-            ->whereNull('p.deleted_at')
-            ->whereRaw('LOWER(p.city) = LOWER(?)', [$input['city']]);
+            ->whereNull('p.deleted_at');
 
-        if ($input['budget'] > 0) {
-            $query->whereBetween('u.base_price', [1, $input['budget']]);
+        $city = trim((string) ($input['city'] ?? ''));
+        $layout = $input['layout'] ?? null;
+        $budget = (int) ($input['budget'] ?? 0);
+
+        if ($city !== '') {
+            $query->whereRaw('LOWER(TRIM(p.city)) = LOWER(?)', [$city]);
+        }
+        if ($layout) {
+            $query->where('u.layout', $layout);
+        }
+        if ($budget > 0) {
+            $query->whereBetween('u.base_price', [1, $budget]);
         }
 
-        $result = $query->selectRaw('COUNT(*) AS matches, MIN(u.base_price) AS lowest, MIN(p.name) AS example')
+        $result = (clone $query)
+            ->selectRaw('COUNT(*) AS matches, MIN(CASE WHEN u.base_price > 0 THEN u.base_price ELSE NULL END) AS lowest, MIN(p.name) AS example')
             ->first();
+
+        $listings = (clone $query)
+            ->selectRaw('p.name AS title, p.city AS city, u.layout AS layout, COUNT(*) AS available, MIN(CASE WHEN u.base_price > 0 THEN u.base_price ELSE NULL END) AS price')
+            ->groupBy('p.id', 'p.name', 'p.city', 'u.layout')
+            ->orderBy('p.city')
+            ->orderBy('p.name')
+            ->orderBy('u.layout')
+            ->limit(8)
+            ->get();
+
+        $cities = (clone $query)
+            ->whereNotNull('p.city')
+            ->where('p.city', '<>', '')
+            ->distinct()
+            ->orderBy('p.city')
+            ->limit(20)
+            ->pluck('p.city');
 
         return response()->json([
             'matches' => (int) $result->matches,
             'lowest' => $result->lowest === null ? null : (int) $result->lowest,
             'example' => $result->example === null ? null : (string) $result->example,
+            'cities' => $cities,
+            'listings' => $listings,
         ]);
     }
 
