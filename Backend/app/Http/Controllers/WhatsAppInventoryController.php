@@ -12,7 +12,16 @@ class WhatsAppInventoryController extends Controller
     {
         $this->authorizeAutomationRequest($request);
 
+        // This test workflow must never search another tenant's data.
+        abort_unless(app()->environment('local'), 403);
+        $expected = preg_replace('/\D/', '', (string) env('FLAT_ENQUIRY_DEMO_PHONE'));
+        $phone = preg_replace('/\D/', '', (string) $request->input('phone'));
+        abort_unless($expected !== '' && hash_equals($expected, $phone), 403);
+        $enterprise = DB::table('enterprises')->where('email', 'rumu-demo@example.test')->whereNull('deleted_at')->value('id');
+        abort_unless($enterprise, 403);
+
         $input = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'city' => ['nullable', 'string', 'max:255'],
             'layout' => ['nullable', 'string', 'in:'.implode(',', InventoryUnit::LAYOUTS)],
             'budget' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
@@ -24,10 +33,15 @@ class WhatsAppInventoryController extends Controller
             ->join('inventory_projects as p', 'p.id', '=', 't.inventory_project_id')
             ->where('u.availability_status', InventoryUnit::STATUS_AVAILABLE)
             ->where('p.status', 'active')
+            ->where('p.enterprise_id', $enterprise)
+            ->where('p.slug', 'like', 'rumu-whatsapp-demo-v1-%')
             ->whereNull('u.deleted_at')
             ->whereNull('p.deleted_at');
 
         $city = trim((string) ($input['city'] ?? ''));
+        $aliases = ['bangalore'=>'Bengaluru','bengaluru'=>'Bengaluru','delhi'=>'Delhi NCR','noida'=>'Delhi NCR','gurgaon'=>'Delhi NCR','gurugram'=>'Delhi NCR','new delhi'=>'Delhi NCR','ncr'=>'Delhi NCR','bombay'=>'Mumbai','nashik'=>'Nashik','nasik'=>'Nashik'];
+        $city = $aliases[strtolower($city)] ?? $city;
+        $page = (int) ($input['page'] ?? 1);
         $layout = $input['layout'] ?? null;
         $budget = (int) ($input['budget'] ?? 0);
 
@@ -46,12 +60,9 @@ class WhatsAppInventoryController extends Controller
             ->first();
 
         $listings = (clone $query)
-            ->selectRaw('p.name AS title, p.city AS city, u.layout AS layout, COUNT(*) AS available, MIN(CASE WHEN u.base_price > 0 THEN u.base_price ELSE NULL END) AS price')
-            ->groupBy('p.id', 'p.name', 'p.city', 'u.layout')
-            ->orderBy('p.city')
-            ->orderBy('p.name')
-            ->orderBy('u.layout')
-            ->limit(8)
+            ->selectRaw('u.id, p.name AS title, p.city, p.location AS locality, u.layout, u.carpet_area, u.base_price AS price, u.notes AS amenities, 1 AS available')
+            ->orderBy('p.city')->orderBy('u.base_price')->orderBy('u.id')
+            ->forPage($page, 5)
             ->get();
 
         $cities = (clone $query)
@@ -63,6 +74,9 @@ class WhatsAppInventoryController extends Controller
             ->pluck('p.city');
 
         return response()->json([
+            'demo' => true,
+            'page' => $page,
+            'has_more' => $page * 5 < (int) $result->matches,
             'matches' => (int) $result->matches,
             'lowest' => $result->lowest === null ? null : (int) $result->lowest,
             'example' => $result->example === null ? null : (string) $result->example,
