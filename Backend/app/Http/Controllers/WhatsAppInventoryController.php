@@ -12,10 +12,19 @@ class WhatsAppInventoryController extends Controller
     {
         $this->authorizeAutomationRequest($request);
 
+        // This test workflow must never search another tenant's data.
+        abort_unless(app()->environment('local'), 403);
+        $expected = preg_replace('/\D/', '', (string) env('FLAT_ENQUIRY_DEMO_PHONE'));
+        $phone = preg_replace('/\D/', '', (string) $request->input('phone'));
+        abort_unless($expected !== '' && hash_equals($expected, $phone), 403);
+        $enterprise = DB::table('enterprises')->where('email', 'rumu-demo@example.test')->whereNull('deleted_at')->value('id');
+        abort_unless($enterprise, 403);
+
         $input = $request->validate([
-            'city' => ['required', 'string', 'max:255'],
-            'layout' => ['required', 'string', 'in:'.implode(',', InventoryUnit::LAYOUTS)],
-            'budget' => ['required', 'integer', 'min:0'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'city' => ['nullable', 'string', 'max:255'],
+            'layout' => ['nullable', 'string', 'in:'.implode(',', InventoryUnit::LAYOUTS)],
+            'budget' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
         ]);
 
         $query = DB::table('inventory_units as u')
@@ -23,23 +32,56 @@ class WhatsAppInventoryController extends Controller
             ->join('inventory_towers as t', 't.id', '=', 'f.inventory_tower_id')
             ->join('inventory_projects as p', 'p.id', '=', 't.inventory_project_id')
             ->where('u.availability_status', InventoryUnit::STATUS_AVAILABLE)
-            ->where('u.layout', $input['layout'])
             ->where('p.status', 'active')
+            ->where('p.enterprise_id', $enterprise)
+            ->where('p.slug', 'like', 'rumu-whatsapp-demo-v1-%')
             ->whereNull('u.deleted_at')
-            ->whereNull('p.deleted_at')
-            ->whereRaw('LOWER(p.city) = LOWER(?)', [$input['city']]);
+            ->whereNull('p.deleted_at');
 
-        if ($input['budget'] > 0) {
-            $query->whereBetween('u.base_price', [1, $input['budget']]);
+        $city = trim((string) ($input['city'] ?? ''));
+        $aliases = ['bangalore'=>'Bengaluru','bengaluru'=>'Bengaluru','delhi'=>'Delhi NCR','noida'=>'Delhi NCR','gurgaon'=>'Delhi NCR','gurugram'=>'Delhi NCR','new delhi'=>'Delhi NCR','ncr'=>'Delhi NCR','bombay'=>'Mumbai','nashik'=>'Nashik','nasik'=>'Nashik'];
+        $city = $aliases[strtolower($city)] ?? $city;
+        $page = (int) ($input['page'] ?? 1);
+        $layout = $input['layout'] ?? null;
+        $budget = (int) ($input['budget'] ?? 0);
+
+        if ($city !== '') {
+            $query->whereRaw('LOWER(TRIM(p.city)) = LOWER(?)', [$city]);
+        }
+        if ($layout) {
+            $query->where('u.layout', $layout);
+        }
+        if ($budget > 0) {
+            $query->whereBetween('u.base_price', [1, $budget]);
         }
 
-        $result = $query->selectRaw('COUNT(*) AS matches, MIN(u.base_price) AS lowest, MIN(p.name) AS example')
+        $result = (clone $query)
+            ->selectRaw('COUNT(*) AS matches, MIN(CASE WHEN u.base_price > 0 THEN u.base_price ELSE NULL END) AS lowest, MIN(p.name) AS example')
             ->first();
 
+        $listings = (clone $query)
+            ->selectRaw('u.id, p.name AS title, p.city, p.location AS locality, u.layout, u.carpet_area, u.base_price AS price, u.notes AS amenities, 1 AS available')
+            ->orderBy('p.city')->orderBy('u.base_price')->orderBy('u.id')
+            ->forPage($page, 5)
+            ->get();
+
+        $cities = (clone $query)
+            ->whereNotNull('p.city')
+            ->where('p.city', '<>', '')
+            ->distinct()
+            ->orderBy('p.city')
+            ->limit(20)
+            ->pluck('p.city');
+
         return response()->json([
+            'demo' => true,
+            'page' => $page,
+            'has_more' => $page * 5 < (int) $result->matches,
             'matches' => (int) $result->matches,
             'lowest' => $result->lowest === null ? null : (int) $result->lowest,
             'example' => $result->example === null ? null : (string) $result->example,
+            'cities' => $cities,
+            'listings' => $listings,
         ]);
     }
 
